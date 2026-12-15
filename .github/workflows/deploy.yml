@@ -1,7 +1,8 @@
 name: deploy
 
 # Builds the docs on GitHub Actions (enough memory for all three locales)
-# and deploys the static output in docs/dist to Cloudflare Workers.
+# and deploys the static output in docs/dist to the dev-docs Worker, which
+# serves www.stable.xyz/docs (routes in wrangler.jsonc).
 # Replaces Cloudflare Workers Builds, which times out on the full build.
 
 on:

@@ -50,7 +50,7 @@ const paths: Path[] = [
   },
   {
     title: 'Make agentic payments',
-    pain: 'Let autonomous agents pay per request through MCP servers and packaged skills wired into AI editors.',
+    pain: 'Let autonomous agents pay per request over HTTP with x402, or through paid MCP tools they call from a prompt.',
     href: withBase('/en/explanation/agent-settlement'),
     pilot: true,
     icon: I.agent,

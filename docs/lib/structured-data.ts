@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url'
 
 /* --------------------------------- Identity -------------------------------- */
 
-const SITE_URL = 'https://docs.stable.xyz'
+const SITE_URL = 'https://www.stable.xyz/docs'
 const SITE_NAME = 'Stable Docs'
 const SITE_DESCRIPTION =
   'Explore Stable docs to integrate stablecoin payments, liquidity, and infrastructure securely into your platform.'

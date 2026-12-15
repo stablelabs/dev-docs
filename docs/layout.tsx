@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { ConsentBanner } from './components/ConsentBanner'
+import { stripBase } from './lib/base-path'
 
 /* ----------------------------- Language label ---------------------------- */
 /* The top-nav language dropdown is a Vocs `topNav` item (vocs.config.ts), whose
@@ -8,10 +9,11 @@ import { ConsentBanner } from './components/ConsentBanner'
 
    Vocs owns that element, so we can't pass it dynamic text from config. Instead
    we patch the trigger's text node from the locale segment of the URL (/en, /cn,
-   /ko). A MutationObserver re-applies the label whenever Vocs re-renders the
-   trigger (navigation, hover state), and re-reads the URL each time so it tracks
-   client-side route changes. We edit the text node (not textContent) so any
-   sibling chevron icon in the trigger is preserved. */
+   /ko, after the /docs base path). A MutationObserver re-applies the label
+   whenever Vocs re-renders the trigger (navigation, hover state), and re-reads
+   the URL each time so it tracks client-side route changes. We edit the text
+   node (not textContent) so any sibling chevron icon in the trigger is
+   preserved. */
 const LANG_LABELS: Record<string, string> = {
   en: 'English',
   cn: '中文',
@@ -20,7 +22,7 @@ const LANG_LABELS: Record<string, string> = {
 const KNOWN_LABELS = new Set<string>(['Language', ...Object.values(LANG_LABELS)])
 
 function currentLangLabel() {
-  const seg = window.location.pathname.split('/').filter(Boolean)[0]
+  const seg = stripBase(window.location.pathname).split('/').filter(Boolean)[0]
   return LANG_LABELS[seg] ?? 'English'
 }
 

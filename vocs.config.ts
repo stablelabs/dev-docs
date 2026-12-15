@@ -3,8 +3,29 @@ import { defineConfig } from 'vocs'
 import sidebar from './docs/sidebar.json'
 import { head as seoHead } from './docs/lib/structured-data'
 import { analyticsHead } from './docs/lib/analytics'
+import { BASE_PATH } from './docs/lib/base-path'
+import { rehypePublicBasePath } from './docs/lib/rehype-public-base-path'
+import { basePathFixes } from './docs/lib/vite-base-path-fixes'
 
 export default defineConfig({
+  // The docs are served at www.stable.xyz/docs, by their own Worker
+  // (wrangler.jsonc). Vocs prefixes its routes, search index, llms.txt links,
+  // icon and logo with this; the build writes into docs/dist/docs to match.
+  basePath: BASE_PATH,
+
+  // Page content links public files root-relative (`/images/…`). Vocs leaves
+  // those alone, so this prefixes them with the base path at build time.
+  markdown: {
+    rehypePlugins: [rehypePublicBasePath],
+  },
+
+  // Fixes for the spots where Vocs itself ignores basePath: prerendering
+  // (pages would build empty), same-page #links, and the llms.txt links in
+  // its HTML template.
+  vite: {
+    plugins: basePathFixes(),
+  },
+
   title: 'Stable',
   description:
     'Explore Stable docs to integrate stablecoin payments, liquidity, and infrastructure securely into your platform.',

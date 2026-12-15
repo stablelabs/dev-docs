@@ -69,15 +69,19 @@ const CONSENT_COOKIE_MAX_AGE_DAYS = 180
  *    nothing and set no cookies until the visitor opts in (see consent notes).
  *
  * The bootstrap reads CONSENT_COOKIE and, if the visitor previously granted
- * consent, switches persistence to cookies and opts in straight away. Wrapped in
- * try/catch so blocked cookies can never break page load. The
+ * consent, switches persistence to cookies and opts in straight away. Otherwise
+ * it opts out (denied) or clears PostHog's own stored opt-in (not yet asked):
+ * PostHog keeps that flag in localStorage, which the main site shares on
+ * www.stable.xyz, so the cookie must override it when a choice was changed or
+ * expired elsewhere. Wrapped in try/catch so blocked cookies can never break
+ * page load. The
  * stubbed `posthog` queues these calls until array.js loads, so they are safe to
  * call before the real library is present.
  */
 const SNIPPET = `!function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagPayload isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug getPageViewId captureTraceFeedback captureTraceMetric".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
 posthog.init('${POSTHOG_KEY}',{api_host:'${POSTHOG_HOST}',person_profiles:'identified_only',capture_pageview:'history_change',opt_out_capturing_by_default:true,persistence:'memory'});
 posthog.register({product:'${POSTHOG_PRODUCT}'});
-try{var c=document.cookie.match(/(?:^|; )${CONSENT_COOKIE}=([^;]*)/);if(c&&decodeURIComponent(c[1])==='granted'){posthog.set_config({persistence:'localStorage+cookie'});posthog.opt_in_capturing();}}catch(e){}`
+try{var c=document.cookie.match(/(?:^|; )${CONSENT_COOKIE}=([^;]*)/),v=c?decodeURIComponent(c[1]):'';if(v==='granted'){posthog.set_config({persistence:'localStorage+cookie'});posthog.opt_in_capturing();}else if(v==='denied'){posthog.opt_out_capturing();}else{posthog.clear_opt_in_out_capturing();}}catch(e){}`
 
 /** The PostHog `<script>` tag, for composition into Vocs' `head` config. */
 export function analyticsHead(): ReactElement {

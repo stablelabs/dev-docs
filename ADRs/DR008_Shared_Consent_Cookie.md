@@ -36,6 +36,13 @@ the inline `head` bootstrap reads the same cookie with the same pattern
 (`(?:^|; )stable_analytics_consent=([^;]*)`, URI-decoded). `ConsentBanner` is
 unchanged: it still calls `getConsent` / `grantConsent` / `denyConsent`.
 
+The cookie is the only source of truth. PostHog also stores its own opt-in
+flag in `localStorage`, which the docs now share with the main site on
+`www.stable.xyz`, so on every load the bootstrap applies the cookie to PostHog:
+`granted` opts in, `denied` opts out, and no cookie clears PostHog's flag, which
+leaves it opted out by default. A choice changed on another property, or one
+that expired, can't be overridden by a flag left from an earlier visit.
+
 No migration of the old `localStorage` value: it lives on the `docs.stable.xyz`
 origin, which the docs no longer serve, so it can't be read from
 `www.stable.xyz`.

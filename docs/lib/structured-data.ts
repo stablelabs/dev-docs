@@ -44,6 +44,12 @@ const DEFAULT_OG_IMAGE = `${SITE_URL}/images/stable-banner.png`
 
 const ORG_SAME_AS = ['https://x.com/stable', 'https://discord.gg/stablexyz']
 
+/** A page's public URL. Pages are served at their trailing-slash form
+ * (`/en/x/`); the other form redirects to it, so canonical URLs use it. */
+function pageUrl(route: string): string {
+  return `${SITE_URL}${route === '/' ? '' : route}/`
+}
+
 /* The product the docs are about — attached as `about` on article nodes so the
    entity is unambiguous to AI answer engines. */
 const ABOUT_THING = {
@@ -277,7 +283,7 @@ function breadcrumbNode(meta: PageMeta, url: string) {
     const home = index.get(`/${locale}`)
     crumbs.push({
       name: home?.title ?? locale.toUpperCase(),
-      url: `${SITE_URL}/${locale}`,
+      url: pageUrl(`/${locale}`),
     })
   }
   crumbs.push({ name: meta.title ?? 'Page', url })
@@ -344,7 +350,7 @@ function graphFor(route: string) {
 
   if (!meta) return nodes // unknown route: global nodes only
 
-  const url = `${SITE_URL}${route}`
+  const url = pageUrl(route)
   nodes.push(articleNode(meta, url, pageTypeFor(meta)))
   nodes.push(breadcrumbNode(meta, url))
   return nodes
@@ -369,7 +375,7 @@ function alternateLinks(route: string): ReactElement[] {
           key: `alt-${other}`,
           rel: 'alternate',
           hrefLang: LANG_TAG[other],
-          href: `${SITE_URL}${alt}`,
+          href: pageUrl(alt),
         }),
       )
     }
@@ -380,7 +386,7 @@ function alternateLinks(route: string): ReactElement[] {
         key: `alt-self`,
         rel: 'alternate',
         hrefLang: LANG_TAG[locale],
-        href: `${SITE_URL}${route}`,
+        href: pageUrl(route),
       }),
     )
   return links
@@ -390,7 +396,7 @@ function alternateLinks(route: string): ReactElement[] {
 
 export function head({ path }: { path: string }): ReactElement {
   const route = path.length > 1 ? path.replace(/\/+$/, '') : path
-  const url = route === '/' ? `${SITE_URL}/` : `${SITE_URL}${route}`
+  const url = pageUrl(route)
 
   const graph = { '@context': 'https://schema.org', '@graph': graphFor(route) }
 

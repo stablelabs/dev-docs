@@ -97,8 +97,8 @@ added (the components drive `window.posthog` directly).
 1. **Build:** `npm run docs:build` (Node ≥ 22, per DR006).
 2. **Opted out by default:** load a built page fresh (no `stable-analytics-consent`
    in `localStorage`) → banner shows, and no request goes to `us.i.posthog.com`.
-3. **Init is gated:** `grep -o "opt_out_capturing_by_default:true" docs/dist/index.html`
-   and `grep -o "persistence:'memory'" docs/dist/index.html`.
+3. **Init is gated:** `grep -o "opt_out_capturing_by_default:true" docs/dist/docs/index.html`
+   and `grep -o "persistence:'memory'" docs/dist/docs/index.html`.
 4. **Accept → tracking on:** click Accept → `$pageview` requests appear to
    `us.i.posthog.com`; reload navigates are captured; the choice persists.
 5. **Withdraw:** "Cookie preferences" in the footer re-opens the banner; Decline

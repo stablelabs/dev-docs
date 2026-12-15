@@ -114,8 +114,8 @@ find or remove.
    echo "with key:  $(grep -rl 'phc_w5S82EA6' docs/dist | wc -l)"
    echo "html total: $(find docs/dist -name '*.html' | wc -l)"   # should match
    ```
-3. **SPA config present:** `grep -o "capture_pageview:'history_change'" docs/dist/index.html`
-4. **Product property present:** `grep -o "product:'docs'" docs/dist/index.html`
+3. **SPA config present:** `grep -o "capture_pageview:'history_change'" docs/dist/docs/index.html`
+4. **Product property present:** `grep -o "product:'docs'" docs/dist/docs/index.html`
 5. **Live ingestion** (not verifiable from a static build): run `npm run docs:dev`
    or check the deployed site, then watch PostHog's *Activity / live events*, or
    the Network tab for requests to `us.i.posthog.com`.

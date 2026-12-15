@@ -1,19 +1,13 @@
 /**
  * Vite plugins that fix the places where Vocs 1.x ignores `basePath`.
  *
- * 1. Prerendering. Vocs renders each page with a StaticRouter whose basename is
- *    the base path, but hands it the page's location without that prefix, so
- *    no route matches and every prerendered page comes out empty
- *    (wevm/vocs#622, closed against v2 without a 1.x fix). `prerenderLocation`
- *    adds the prefix in Vocs' server entry at build time.
- * 2. Same-page `#id` links point outside the base path; see `hashLinks`.
- * 3. The hidden "Are you an LLM?" note in Vocs' HTML template links
- *    `/llms.txt` and `/llms-full.txt` at the site root, which on
- *    www.stable.xyz is the main site's file. `llmsHintLinks` points them at
- *    the docs' own copies.
+ * `vocsSourcePatches` rewrites one exact snippet in each of a few Vocs modules
+ * as Vite bundles them (see PATCHES for what each fixes). `llmsHintLinks`
+ * fixes the links in Vocs' HTML template.
  *
- * Both fail the build if Vocs' code no longer matches, so an upgrade can't
- * silently undo them. Node-only; imported by vocs.config.ts.
+ * Every fix fails the build if Vocs' code no longer matches, so an upgrade
+ * can't silently undo it; check whether the new version still needs it.
+ * Node-only; imported by vocs.config.ts.
  */
 import { BASE_PATH } from './base-path'
 
@@ -24,60 +18,62 @@ type Plugin = {
   transformIndexHtml?: (html: string) => string
 }
 
-const SERVER_ENTRY = '/vocs/_lib/app/index.server.js'
-const STATIC_ROUTER_LOCATION = 'StaticRouter, { location: location, basename: basePath'
+type Patch = { file: string; from: string; to: string }
 
-function prerenderLocation(): Plugin {
+const PATCHES: Patch[] = [
+  // Prerendering: the StaticRouter gets the base path as its basename but the
+  // page's location without it, so no route matches and every prerendered
+  // page comes out empty (wevm/vocs#622, closed against v2 without a 1.x fix).
+  {
+    file: '/vocs/_lib/app/index.server.js',
+    from: 'StaticRouter, { location: location, basename: basePath',
+    to: "StaticRouter, { location: `${basePath ?? ''}${location}`, basename: basePath",
+  },
+  // Same-page links (`[x](#id)` in MDX, and the skip link) are written as
+  // `${pathname}#id` with the router's pathname, which has the base stripped,
+  // so they would leave the docs for www.stable.xyz/en/…#id. A bare `#id`
+  // resolves against the current page, which is what they mean.
+  {
+    file: '/vocs/_lib/app/components/mdx/Anchor.js',
+    from: 'href: `${pathname}${href}`',
+    to: 'href: href',
+  },
+  {
+    file: '/vocs/_lib/app/components/SkipLink.js',
+    from: 'href: `${pathname}#${skipLinkId}`',
+    to: 'href: `#${skipLinkId}`',
+  },
+  // Search result previews are page HTML from the search index, built
+  // without the router or the Markdown plugins, so their links and images are
+  // root-relative (`/en/…`, `/images/…`). Prefix them when rendering.
+  {
+    file: '/vocs/_lib/app/components/SearchDialog.js',
+    from: '__html: result.html }',
+    to: `__html: result.html.replace(/(href|src)="\\/(?!\\/|${BASE_PATH.slice(1)}\\/)/g, '$1="${BASE_PATH}/') }`,
+  },
+]
+
+function vocsSourcePatches(): Plugin {
   return {
-    name: 'stable-docs:prerender-location',
-    enforce: 'pre',
-    transform(code, id) {
-      if (!id.split('?')[0].replace(/\\/g, '/').endsWith(SERVER_ENTRY)) return null
-      if (!code.includes(STATIC_ROUTER_LOCATION))
-        throw new Error(
-          `${SERVER_ENTRY} no longer contains "${STATIC_ROUTER_LOCATION}". ` +
-            'Check whether this Vocs version prerenders pages under basePath ' +
-            'and update or remove docs/lib/vite-base-path-fixes.ts.',
-        )
-      return code.replace(
-        STATIC_ROUTER_LOCATION,
-        "StaticRouter, { location: `${basePath ?? ''}${location}`, basename: basePath",
-      )
-    },
-  }
-}
-
-// Same-page links (`[x](#id)` in MDX, and the skip link) are written as
-// `${pathname}#id`, where pathname is the router's, with the base path
-// stripped: they would leave the docs for www.stable.xyz/en/…#id. A bare
-// `#id` resolves against the current page, which is what they mean.
-const HASH_LINKS: Record<string, [from: string, to: string]> = {
-  '/vocs/_lib/app/components/mdx/Anchor.js': ['href: `${pathname}${href}`', 'href: href'],
-  '/vocs/_lib/app/components/SkipLink.js': [
-    'href: `${pathname}#${skipLinkId}`',
-    'href: `#${skipLinkId}`',
-  ],
-}
-
-function hashLinks(): Plugin {
-  return {
-    name: 'stable-docs:hash-links',
+    name: 'stable-docs:vocs-source-patches',
     enforce: 'pre',
     transform(code, id) {
       const path = id.split('?')[0].replace(/\\/g, '/')
-      const file = Object.keys(HASH_LINKS).find((suffix) => path.endsWith(suffix))
-      if (!file) return null
-      const [from, to] = HASH_LINKS[file]
-      if (!code.includes(from))
+      const patch = PATCHES.find(({ file }) => path.endsWith(file))
+      if (!patch) return null
+      if (!code.includes(patch.from))
         throw new Error(
-          `${file} no longer contains "${from}". Check how this Vocs version ` +
-            'writes same-page links and update or remove docs/lib/vite-base-path-fixes.ts.',
+          `${patch.file} no longer contains "${patch.from}". Check whether this ` +
+            'Vocs version still needs the fix in docs/lib/vite-base-path-fixes.ts.',
         )
-      return code.replace(from, to)
+      return code.replace(patch.from, patch.to)
     },
   }
 }
 
+// The hidden "Are you an LLM?" note in Vocs' HTML template links /llms.txt
+// and /llms-full.txt at the site root, which on www.stable.xyz is the main
+// site's file. Point them at the docs' own copies.
 function llmsHintLinks(): Plugin {
   return {
     name: 'stable-docs:llms-hint-links',
@@ -85,7 +81,7 @@ function llmsHintLinks(): Plugin {
       if (!html.includes('href="/llms.txt"') || !html.includes('href="/llms-full.txt"'))
         throw new Error(
           'Vocs index.html no longer links /llms.txt and /llms-full.txt. ' +
-            'Check the template and update or remove docs/lib/vite-base-path-fixes.ts.',
+            'Check the template and update or remove the fix in docs/lib/vite-base-path-fixes.ts.',
         )
       return html
         .replace('href="/llms.txt"', `href="${BASE_PATH}/llms.txt"`)
@@ -95,5 +91,5 @@ function llmsHintLinks(): Plugin {
 }
 
 export function basePathFixes(): Plugin[] {
-  return [prerenderLocation(), hashLinks(), llmsHintLinks()]
+  return [vocsSourcePatches(), llmsHintLinks()]
 }

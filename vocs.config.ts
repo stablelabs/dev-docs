@@ -19,9 +19,8 @@ export default defineConfig({
     rehypePlugins: [rehypePublicBasePath],
   },
 
-  // Fixes for the spots where Vocs itself ignores basePath: prerendering
-  // (pages would build empty), same-page #links, and the llms.txt links in
-  // its HTML template.
+  // Fixes for the spots where Vocs itself ignores basePath (prerendering,
+  // same-page #links, search previews, the template's llms.txt links).
   vite: {
     plugins: basePathFixes(),
   },

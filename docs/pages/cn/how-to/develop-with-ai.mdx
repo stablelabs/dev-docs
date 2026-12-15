@@ -1,46 +1,12 @@
 ---
 source_path: how-to/develop-with-ai.mdx
-source_sha: 2dca54cdd89b846903b46f9688a1a3367b258907
+source_sha: 937dc26fd60210cf8875223aed36410313223cdc
 title: "使用 AI 进行开发"
-description: "设置 MCP 服务器、代理技能和纯文本文档，以便 AI 编辑器和编码代理可以直接在 Stable 上进行构建。"
+description: "设置代理技能、纯文本文档和上下文块，以便 AI 编辑器和编码代理可以直接在 Stable 上进行构建。"
 diataxis: "how-to"
 ---
 
-Stable 提供 MCP 服务器、代理技能和纯文本文档文件，以便 AI 编辑器和编码代理可以直接使用 Stable。本页面介绍如何将每个组件集成到您的工作流中，为非 MCP AI 工具提供可复制粘贴的上下文块，以及常见任务的入门提示。
-
-## MCP 服务器
-
-Stable 运行两个 MCP 服务器。**Docs MCP** 在此文档站点中搜索概念、指南、代码片段和合约引用。**Runtime MCP** 与 Stable 链交互，用于余额查询、交易模拟和执行。
-
-两个服务器都可以添加到任何 MCP 兼容客户端。
-
-### Cursor
-
-打开您的 MCP 配置文件并添加：
-
-```json
-{
-  "mcpServers": {
-    "stable-docs": {
-      "url": "https://docs.stable.xyz/mcp"
-    },
-    "stable-runtime": {
-      "url": "https://runtime.stable.xyz/mcp"
-    }
-  }
-}
-```
-
-重启 Cursor。通过询问“我如何在 Stable 上发送 USDT0？”进行验证。
-
-### Claude Code
-
-```bash
-claude mcp add stable-docs https://docs.stable.xyz/mcp
-claude mcp add stable-runtime https://runtime.stable.xyz/mcp
-```
-
-通过询问“搜索 Stable 文档以获取 Gas 豁免集成步骤。”进行验证。
+Stable 提供代理技能和纯文本文档文件，以便 AI 编辑器和编码代理可以直接使用 Stable。本页面介绍如何将每个组件集成到您的工作流中，适用于任何 AI 工具的可复制粘贴的上下文块，以及常见任务的入门提示。
 
 ## 代理技能
 
@@ -60,19 +26,17 @@ claude plugin add stable-xyz/agent-skills
 
 ## 纯文本文档
 
-对于不支持 MCP 的 AI 工具，Stable 文档以静态文本文件形式提供。
+Stable 文档以静态文本文件形式提供，适用于任何 AI 工具。
 
 | **文件** | **URL** | **内容** |
 | :--- | :--- | :--- |
-| `llms.txt` | [https://docs.stable.xyz/llms.txt](https://docs.stable.xyz/llms.txt) | 包含标题和描述的页面索引 |
-| `llms-full.txt` | [https://docs.stable.xyz/llms-full.txt](https://docs.stable.xyz/llms-full.txt) | 单文件完整文档 |
-
-这些文件是静态快照。要获取最新内容，请使用 Docs MCP。
+| `llms.txt` | [https://www.stable.xyz/docs/llms.txt](https://www.stable.xyz/docs/llms.txt) | 包含标题和描述的页面索引 |
+| `llms-full.txt` | [https://www.stable.xyz/docs/llms-full.txt](https://www.stable.xyz/docs/llms-full.txt) | 单文件完整文档 |
 
 ### Cursor
 
 1. 转到 **Settings > Features > Docs**。
-2. 选择 **Add** 并输入 `https://docs.stable.xyz/llms-full.txt`。
+2. 选择 **Add** 并输入 `https://www.stable.xyz/docs/llms-full.txt`。
 3. 在聊天中使用 `@Stable` 引用。
 
 ### 其他工具

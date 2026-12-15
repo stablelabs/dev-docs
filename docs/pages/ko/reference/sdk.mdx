@@ -1,6 +1,6 @@
 ---
 source_path: reference/sdk.mdx
-source_sha: e3ddc2f3abece20d249ab43ebc6f218eaed24b7c
+source_sha: c63c068920542dadf08f2629f505471e7876345c
 title: "SDK 레퍼런스"
 description: "@stablechain/sdk에 대한 완벽한 레퍼런스: 전송(transfer), 브릿지(bridge), 스왑(swap), ERC-3009 승인, 수익(earn) 및 이자(yield) 메서드, 열거형(enums) 및 에러 클래스."
 diataxis: "reference"
@@ -23,7 +23,7 @@ added 2 packages, audited 3 packages in 2s
 `viem >= 2.0.0`이 피어 종속성(peer dependency)으로 필요합니다. 이 패키지는 [`@stablechain/sdk`](https://www.npmjs.com/package/@stablechain/sdk)로 게시됩니다.
 
 :::note
-네이티브 USDT0 브릿지 경로와 `bridge`의 `route` 매개변수는 1.0.4 버전 이상이 필요합니다. ERC-3009 승인, `estimateBridgeTime` 및 `trackBridge`는 1.0.5 버전이 필요합니다. XAUt0 브릿징과 `route: "oft"`는 1.0.6, `prepareBridgeCalldata`는 1.0.7, PYUSD는 1.0.9 버전이 필요합니다. Uniswap v3 스왑은 1.1.0 버전 이상이 필요합니다. 스마트 월렛 클라이언트는 1.2.0 버전이 필요합니다. 이전 버전에서는 `bridge`, `quoteSwap` 및 `swap`이 항상 LI.FI를 통과합니다. 설치된 버전을 확인하려면 `npm ls @stablechain/sdk`를 실행하세요.
+네이티브 USDT0 브릿지 경로와 `bridge`의 `route` 매개변수는 1.0.4 버전 이상이 필요합니다. ERC-3009 승인, `estimateBridgeTime` 및 `trackBridge`는 1.0.5 버전이 필요합니다. XAUt0 브릿징과 `route: "oft"`는 1.0.6, `prepareBridgeCalldata`는 1.0.7, PYUSD는 1.0.9 버전이 필요합니다. Uniswap v3 스왑은 1.1.0 버전 이상이 필요합니다. 스마트 월렛 클라이언트는 1.2.0 버전이, EIP-7702 배치 처리(`@stablechain/sdk/eip7702`)는 1.3.0 버전이 필요합니다. 이전 버전에서는 `bridge`, `quoteSwap` 및 `swap`이 항상 LI.FI를 통과합니다. 설치된 버전을 확인하려면 `npm ls @stablechain/sdk`를 실행하세요.
 :::
 
 ## `createStable(config)`
@@ -77,11 +77,52 @@ SDK는 런타임에 클라이언트를 확인하여 전송 경로를 선택합�
 | viem 스마트 어카운트 클라이언트 (`account.type === "smart"`, 예: permissionless를 통한 Safe) | `sendUserOperation` 호출 후 번들 트랜잭션 상태뿐만 아니라 사용자 작업의 `success`도 확인합니다. |
 | `sendCalls`는 있으나 `sendTransaction`은 없는 클라이언트 (Alchemy 스마트 월렛) | `sendCalls` 호출 후 `waitForCallsStatus` 확인. |
 | 체인에 대해 `atomic: "supported"`를 보고하는 인젝션 지갑 (EIP-5792) | `forceAtomic: true`와 함께 `sendCalls` 호출. |
-| 기타 (로컬 키 또는 `atomic: "ready"`를 보고하는 지갑 포함) | 한 번에 하나의 트랜잭션씩 전송. SDK는 지갑에 EOA 업그레이드를 요청하지 않습니다. |
+| `withEip7702`로 감싼 로컬 키 (Stable 전용) | EOA에서 자기 자신에게 보내는 type-4 트랜잭션 하나로 Modular Account v2의 `executeBatch`를 호출합니다. [EIP-7702 배치 처리](#eip-7702-배치-처리)를 참조하세요. |
+| 기타 (감싸지 않은 로컬 키 또는 `atomic: "ready"`를 보고하는 지갑 포함) | 한 번에 하나의 트랜잭션씩 전송. SDK는 지갑에 EOA 업그레이드를 요청하지 않습니다. |
 
 `txHash`는 배치를 수행한 트랜잭션입니다. SDK는 스마트 어카운트 클라이언트에서 `switchChain`을 호출하지 않습니다. 스마트 어카운트 클라이언트는 하나의 체인에 고정되어 있으므로, 다른 체인에서 브릿지하려면 해당 체인용 클라이언트가 필요합니다. SDK는 잘못된 체인에서 전송하는 대신 `field: "walletClient"`와 함께 `StableValidationError`를 발생시킵니다. `earn.deposit`은 동일한 배치 내에서 처리되므로 permit 서명 대신 approval을 전송합니다.
 
-Safe 또는 Alchemy 스마트 월렛 설정은 [viem과 함께 SDK 사용하기](/ko/how-to/sdk-with-viem#smart-wallets)를 참조하세요.
+Safe 또는 Alchemy 스마트 월렛 설정은 [스마트 월렛과 함께 SDK 사용하기](/ko/how-to/sdk-with-smart-wallets)를 참조하세요.
+
+### EIP-7702 배치 처리
+
+로컬 키 지갑 클라이언트를 `withEip7702`로 감싸면, SDK는 첫 번째 쓰기 시 [EIP-7702](/ko/explanation/eip-7702)를 통해 EOA를 Alchemy의 Modular Account v2로 업그레이드합니다. 주소와 키는 그대로 유지됩니다. 이후 Stable에서의 각 작업은 EOA에서 자기 자신에게 보내는 하나의 트랜잭션으로 전송되며, `approve`와 실제 동작은 `executeBatch`로 묶입니다. 첫 번째 트랜잭션은 위임도 함께 전달합니다. 1.3.0에 추가되었습니다.
+
+```ts
+import { createStable, Network } from "@stablechain/sdk";
+import { withEip7702 } from "@stablechain/sdk/eip7702";
+import { createWalletClient, http } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { stable as stableChain } from "viem/chains";
+
+const walletClient = createWalletClient({
+  account: privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`),
+  chain: stableChain,
+  transport: http(),
+});
+
+const stable = createStable({ network: Network.Mainnet, walletClient: withEip7702(walletClient) });
+const { txHash } = await stable.swap({ fromToken, toToken, amount: 10 }); // 1st call: delegate + approve + swap
+```
+
+```text
+{ txHash: "0x9c1d...7a02", toAmount: 0.0024 }
+```
+
+| **내보내기** | **설명** |
+| :--- | :--- |
+| `withEip7702(walletClient)` | EIP-7702 배치 전송기가 연결된 클라이언트를 반환합니다. 결과를 `createStable`에 전달하세요. |
+| `MAV2_7702_DELEGATE` | SDK가 설정하는 위임 대상: Modular Account v2 `SemiModularAccount7702` v1.1.0, 주소 `0x77021100bd87b7008e5e1989d0eb38555d0d0000`(메인넷과 테스트넷에서 동일). |
+
+- **선택적 하위 경로.** `@stablechain/sdk/eip7702`는 별도의 진입점입니다. 이를 가져오지 않는 앱에는 해당 코드가 전혀 번들되지 않으며, 감싸지 않은 로컬 키는 여전히 한 번에 하나의 트랜잭션씩 전송합니다.
+- **로컬 키 전용.** `withEip7702`는 EIP-7702 승인에 서명하지 않는 브라우저 지갑과 `signAuthorization`이 없는 viem 버전에 대해 `StableValidationError`를 발생시킵니다.
+- **Stable 전용.** 클라이언트를 Stable 메인넷 또는 테스트넷에 바인딩하지 않으면 `withEip7702`가 오류를 발생시킵니다. 이더리움에서의 브리지처럼 다른 체인에서의 단계는 한 번에 하나의 트랜잭션씩 전송됩니다.
+- **마지막에 감싸기.** 모든 `.extend()` 이후에 `withEip7702`를 호출하세요. 감싼 클라이언트를 확장하면 배치 전송기가 없는 새 클라이언트가 만들어집니다.
+- **기존 위임.** 이미 Modular Account v2(v1.0.0 또는 v1.1.0, 예: Alchemy 클라이언트로 설정)에 있는 EOA는 그대로 사용됩니다. 다른 컨트랙트에 위임된 EOA는 `StableValidationError`로 거부되며 절대 교체되지 않습니다. 업그레이드를 되돌리려면 EOA를 `address(0)`에 위임하세요.
+- **건너뛴 위임.** 그 사이에 키가 다른 트랜잭션을 보내 체인이 승인을 건너뛰면, 트랜잭션은 성공하지만 아무것도 실행되지 않습니다. SDK는 영수증 블록에서 EOA의 코드를 확인하고 `phase: "receipt"`와 함께 `StableTransactionError`를 발생시킵니다. 키가 유휴 상태가 된 후 다시 시도하세요.
+- **Alchemy에서도 같은 계정.** 위임 대상이 Alchemy Wallet APIs가 사용하는 것과 같으므로, 이 계정은 나중에 재위임 없이 `createSmartWalletClient`(세션 키, 가스 후원)와 함께 사용할 수 있습니다.
+- **가스 면제.** [`@stablechain/enterprise`](/ko/reference/enterprise-sdk)는 type-4 트랜잭션을 거부하므로, 위임을 수행하는 첫 번째 트랜잭션은 면제받을 수 없습니다. 이후 트랜잭션은 일반 EIP-1559 트랜잭션입니다.
+- **Safe 미지원.** Safe 1.4.1과 1.5.0은 계정 자신의 주소와 같은 소유자를 거부하는데(`GS203`), EOA 키가 소유하는 7702 Safe에는 바로 그런 소유자가 필요합니다.
 
 ## `StableClient`
 
@@ -555,7 +596,7 @@ erc1271
 계정은 서명하기 전에 배포되어야 합니다. 토큰이 계정에 서명 확인을 요청하는데 배포되지 않은 계정은 답변할 수 없으므로, SDK는 `field: "from"`과 함께 `StableValidationError`를 발생시킵니다. 먼저 해당 계정에서 트랜잭션을 하나 전송하세요.
 :::
 
-EOA 키로 서명하려면 `account`를 전달하세요. EIP-7702 계정 소유자는 대리자가 허용하는 일반 ECDSA 서명을 여전히 사용할 수 있습니다.
+EOA 키로 서명하려면 `account`를 전달하세요. Modular Account v2 v1.1.0의 EIP-7702 계정 소유자는 대리자가 허용하는 일반 ECDSA 서명을 여전히 사용할 수 있습니다. 이는 [`withEip7702`](#eip-7702-배치-처리)가 업그레이드하는 모든 EOA에 해당하므로 서명 방식이 바뀌지 않습니다. 이미 v1.0.0에 있는 계정은 배치 처리는 되지만 원시 ECDSA 서명에 대해 ERC-1271로 응답하지 않습니다.
 
 ## `stable.earn`
 
@@ -955,3 +996,4 @@ StableTransactionError: transfer: wallet rejected or failed to switch to chain 9
 - [**SDK 퀵스타트**](/ko/tutorial/sdk-quickstart): SDK를 설치하고 테스트넷에서 첫 번째 전송을 실행해보세요.
 - [**viem과 함께 사용하기**](/ko/how-to/sdk-with-viem): 프라이빗 키, 브라우저 지갑, 미리 빌드된 서명자 간 전환 방법을 알아보세요.
 - [**wagmi와 함께 사용하기**](/ko/how-to/sdk-with-wagmi): React 앱에서 훅을 사용하여 SDK를 통합해보세요.
+- [**스마트 월렛과 함께 사용하기**](/ko/how-to/sdk-with-smart-wallets): Safe 또는 Alchemy 스마트 월렛에서 각 작업을 하나의 원자적 배치로 전송하세요.

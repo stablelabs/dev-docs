@@ -1,6 +1,6 @@
 ---
 source_path: explanation/sdk-overview.mdx
-source_sha: 83d5cec104c91120caa2956966629a54c885c0c8
+source_sha: e06374b5325361e900c0e268da6582c9a6a1dc0c
 title: "Stable SDK"
 description: "使用强类型的 TypeScript SDK 在 Stable 上进行转账、跨链、兑换、签署 ERC-3009 授权以及赚取金库收益。"
 diataxis: "explanation"
@@ -38,6 +38,8 @@ txHash: 0x8f3a...2d41
 - **`quoteSwap` / `swap`**: 在 Stable 的规范 Uniswap v3 部署上进行同链代币兑换，内部处理滑点保护和 ERC-20 授权。无聚合器费用。
 - **`authorization`**: 离线签署 [ERC-3009](/cn/explanation/erc-3009) 转账并在稍后结算，付款人无需支付 Gas。此功能也作为独立的 `@stablechain/sdk/erc3009` 子路径发布。
 - **`earn`**: 将 USDT0 存入 Morpho V2 金库以赚取收益，进行提取或赎回，并领取 Merkl 激励奖励。授权和适配器撤销操作均由 SDK 处理。
+- **智能钱包**: 将 Safe、Alchemy 智能钱包或 EIP-5792 钱包作为 `walletClient` 传入，每次操作的授权和执行会作为一个原子批次发送。Safe 可以由 Passkey 持有。1.2.0 版本新增。
+- **EIP-7702 批处理**: 使用 `@stablechain/sdk/eip7702` 中的 `withEip7702` 包装私钥钱包客户端，该 EOA 会将其在 Stable 上的每次操作批处理为一笔交易，并保留原有地址。1.3.0 版本新增。
 - **`createStableReader`**: 一个只读客户端，用于查询金库 APY、您的持仓、收益预期以及即时提现能力检查。无需签名者。
 
 SDK 通过 npm 发布为 [`@stablechain/sdk`](https://www.npmjs.com/package/@stablechain/sdk)，并且需要 `viem >= 2.0.0` 作为对等依赖。
@@ -80,7 +82,7 @@ const { txHash } = await stable.bridge({
 当您需要一个类型化、结构化的客户端来隐藏路由和授权的样板代码时，请使用 SDK。当您需要对交易构建、自定义 Gas 策略或进行除转账/跨链/兑换之外的合约调用有直接控制权时，请使用底层的 viem 或 ethers。
 
 :::note
-SDK 支持使用任何兼容 viem 的签名者：私钥 `Account`、像 `custom(window.ethereum)` 这样的浏览器 `Transport`，或预构建的 `WalletClient`（例如 wagmi 的 `useWalletClient` 返回的客户端）。从 1.2.0 版本开始，智能钱包客户端（如 Safe、Alchemy 智能钱包或 EIP-5792 钱包）会将每次操作的授权和执行打包为一次原子操作。
+SDK 支持使用任何兼容 viem 的签名者：私钥 `Account`、像 `custom(window.ethereum)` 这样的浏览器 `Transport`，或预构建的 `WalletClient`（例如 wagmi 的 `useWalletClient` 返回的客户端）。从 1.2.0 版本开始，智能钱包客户端（如 Safe、Alchemy 智能钱包或 EIP-5792 钱包）会将每次操作的授权和执行打包为一次原子操作。从 1.3.0 版本开始，使用 `withEip7702` 包装的私钥客户端会通过 EIP-7702 实现同样的效果。
 :::
 
 ## 从这里开始
@@ -90,6 +92,7 @@ SDK 支持使用任何兼容 viem 的签名者：私钥 `Account`、像 `custom(
 - [**SDK 参考**](/cn/reference/sdk): 所有方法、配置选项、枚举和错误类。
 - [**与 viem 配合使用**](/cn/how-to/sdk-with-viem): 服务端账户、浏览器钱包、智能钱包以及自带 `WalletClient`。
 - [**与 wagmi 配合使用**](/cn/how-to/sdk-with-wagmi): 通过 `useWalletClient` 和 hooks 将 SDK 集成到 React 应用中。
+- [**与智能钱包配合使用**](/cn/how-to/sdk-with-smart-wallets): 从 Safe 或 Alchemy 智能钱包批量发送授权和操作。
 
 ## 推荐阅读
 

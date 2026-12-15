@@ -1,6 +1,6 @@
 ---
 source_path: explanation/sdk-overview.mdx
-source_sha: 83d5cec104c91120caa2956966629a54c885c0c8
+source_sha: e06374b5325361e900c0e268da6582c9a6a1dc0c
 title: "Stable SDK"
 description: "타입이 지정된 TypeScript SDK를 사용하여 Stable에서 USDT0 전송, 브리지, 스왑, ERC-3009 승인 서명 및 볼트 수익 창출을 수행하세요."
 diataxis: "explanation"
@@ -38,6 +38,8 @@ txHash: 0x8f3a...2d41
 - **`quoteSwap` / `swap`**: Stable의 표준 Uniswap v3 배포를 통한 동일 체인 내 토큰 스왑을 지원하며, 슬리피지 보호 및 ERC-20 승인이 내부적으로 처리됩니다. 애그리게이터 수수료는 없습니다.
 - **`authorization`**: [ERC-3009](/ko/explanation/erc-3009) 전송을 오프라인에서 서명하고 나중에 정산하여 발신자가 가스비를 지불하지 않도록 합니다. 독립형 `@stablechain/sdk/erc3009` 하위 경로로도 제공됩니다.
 - **`earn`**: USDT0를 Morpho V2 볼트에 예치하여 수익을 창출하고, 출금 또는 상환하며, Merkl 인센티브 보상을 수령합니다. 승인 및 어댑터 할당 해제가 자동으로 처리됩니다.
+- **스마트 지갑**: Safe, Alchemy 스마트 지갑 또는 EIP-5792 지갑을 `walletClient`로 전달하면 각 작업의 승인과 실행이 하나의 원자적 배치로 전송됩니다. Safe는 패스키로 소유할 수 있습니다. 1.2.0에서 추가되었습니다.
+- **EIP-7702 배치 처리**: `@stablechain/sdk/eip7702`의 `withEip7702`로 개인 키 지갑 클라이언트를 감싸면, EOA가 주소를 유지한 채 Stable에서의 각 작업을 하나의 트랜잭션으로 배치 처리합니다. 1.3.0에서 추가되었습니다.
 - **`createStableReader`**: 볼트 APY, 사용자 포지션, 수익 예측 및 즉시 출금 가능 여부를 확인하기 위한 읽기 전용 클라이언트입니다. 서명자가 필요하지 않습니다.
 
 이 SDK는 npm의 [`@stablechain/sdk`](https://www.npmjs.com/package/@stablechain/sdk)로 배포되며, 피어 의존성으로 `viem >= 2.0.0`이 필요합니다.
@@ -80,7 +82,7 @@ const { txHash } = await stable.bridge({
 라우팅 및 승인 보일러플레이트 코드를 숨기는 타입 지정된 클라이언트가 필요할 때 SDK를 사용하세요. 트랜잭션 구성, 커스텀 가스 전략 또는 전송/브리지/스왑 외의 계약 호출에 대해 직접적인 제어가 필요한 경우에는 raw viem 또는 ethers를 사용하십시오.
 
 :::note
-SDK는 viem 호환 서명자와 함께 작동합니다: 개인 키 `Account`, `custom(window.ethereum)`과 같은 브라우저 `Transport`, 또는 미리 구성된 `WalletClient`(예: wagmi의 `useWalletClient`가 반환하는 클라이언트). 1.2.0 버전부터 스마트 지갑 클라이언트(Safe, Alchemy 스마트 지갑 또는 EIP-5792 지갑)는 각 작업의 승인과 실행을 하나의 원자적 배치(batch)로 전송합니다.
+SDK는 viem 호환 서명자와 함께 작동합니다: 개인 키 `Account`, `custom(window.ethereum)`과 같은 브라우저 `Transport`, 또는 미리 구성된 `WalletClient`(예: wagmi의 `useWalletClient`가 반환하는 클라이언트). 1.2.0 버전부터 스마트 지갑 클라이언트(Safe, Alchemy 스마트 지갑 또는 EIP-5792 지갑)는 각 작업의 승인과 실행을 하나의 원자적 배치(batch)로 전송합니다. 1.3.0 버전부터는 `withEip7702`로 감싼 개인 키 클라이언트가 EIP-7702를 통해 동일하게 동작합니다.
 :::
 
 ## 시작하기
@@ -90,6 +92,7 @@ SDK는 viem 호환 서명자와 함께 작동합니다: 개인 키 `Account`, `c
 - [**SDK 레퍼런스**](/ko/reference/sdk): 모든 메서드, 구성 옵션, 열거형 및 오류 클래스에 대한 상세 정보입니다.
 - [**viem과 함께 사용**](/ko/how-to/sdk-with-viem): 서버 측 계정, 브라우저 지갑, 스마트 지갑 및 직접 가져온 `WalletClient` 사용 방법입니다.
 - [**wagmi와 함께 사용**](/ko/how-to/sdk-with-wagmi): `useWalletClient` 및 훅을 사용하여 React 앱에 SDK를 연동하는 방법입니다.
+- [**스마트 지갑과 함께 사용**](/ko/how-to/sdk-with-smart-wallets): Safe 또는 Alchemy 스마트 지갑에서 승인과 작업을 배치 처리합니다.
 
 ## 다음 추천 항목
 

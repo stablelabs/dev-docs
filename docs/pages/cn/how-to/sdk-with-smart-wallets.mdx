@@ -1,0 +1,269 @@
+---
+source_path: how-to/sdk-with-smart-wallets.mdx
+source_sha: 73c1e68bfc2257c9af5a9dd40a8086610e5ba3bb
+title: "在智能钱包中使用 SDK"
+description: "从 Safe 或 Alchemy 智能钱包发送 SDK 操作，每个授权及其操作都在同一个原子批处理中完成。"
+diataxis: "how-to"
+---
+
+# 在智能钱包中使用 SDK
+
+将智能钱包的客户端作为 `walletClient` 传入 `createStable`，SDK 的每个操作都会作为一个原子批处理发送。swap 的 `approve` 和 swap 会在同一个用户操作中完成，因此用户只需签名一次，也不会出现授权成功而兑换未执行的情况。需要 `@stablechain/sdk` 1.2.0 或更高版本。
+
+```ts
+const stable = createStable({ network: Network.Testnet, walletClient: smartWalletClient });
+const { txHash } = await stable.swap({ fromToken, toToken, amount: 10 }); // approve + swap, one batch
+```
+
+```text
+{ txHash: "0x4b7e...c210", toAmount: 0.0024 }
+```
+
+SDK 不会添加额外依赖。你使用已经在用的智能钱包库构建客户端，SDK 会在运行时探测客户端的能力。本指南介绍通过 permissionless 使用 Safe 以及使用 Alchemy 智能钱包两种方式，均在 Stable Testnet 上运行。如需在不使用智能钱包库的情况下直接通过私钥进行批处理，请参阅 [通过 EIP-7702 从私钥进行批处理](#通过-eip-7702-从私钥进行批处理)。
+
+## 1. 安装 SDK 和钱包库
+
+:::code-group
+```bash [Safe]
+npm install @stablechain/sdk viem permissionless
+```
+
+```bash [Alchemy]
+npm install @stablechain/sdk viem @alchemy/wallet-apis
+```
+:::
+
+```text
+added 3 packages, audited 4 packages in 3s
+```
+
+## 2. 构建智能钱包客户端
+
+:::code-group
+```ts [Safe]
+import { createSmartAccountClient } from "permissionless";
+import { toSafeSmartAccount } from "permissionless/accounts";
+import { createPublicClient, http } from "viem";
+import { entryPoint07Address } from "viem/account-abstraction";
+import { privateKeyToAccount } from "viem/accounts";
+import { stableTestnet } from "viem/chains";
+
+const owner = privateKeyToAccount(process.env.OWNER_PRIVATE_KEY as `0x${string}`);
+const publicClient = createPublicClient({ chain: stableTestnet, transport: http() });
+
+const safe = await toSafeSmartAccount({
+  client: publicClient,
+  owners: [owner],
+  version: "1.4.1",
+  entryPoint: { address: entryPoint07Address, version: "0.7" },
+});
+
+const walletClient = createSmartAccountClient({
+  account: safe,
+  chain: stableTestnet,
+  client: publicClient,
+  bundlerTransport: http(process.env.STABLE_BUNDLER_URL), // ERC-4337 bundler, EntryPoint v0.7
+});
+
+console.log(safe.address);
+```
+
+```ts [Alchemy]
+import { alchemyWalletTransport, createSmartWalletClient } from "@alchemy/wallet-apis";
+import { privateKeyToAccount } from "viem/accounts";
+import { stableTestnet } from "viem/chains";
+
+const owner = privateKeyToAccount(process.env.OWNER_PRIVATE_KEY as `0x${string}`);
+
+const walletClient = createSmartWalletClient({
+  transport: alchemyWalletTransport({ apiKey: process.env.ALCHEMY_API_KEY }),
+  chain: stableTestnet,
+  signer: owner,
+  paymaster: { policyId: process.env.ALCHEMY_GAS_POLICY_ID }, // optional: sponsored gas
+});
+
+console.log(owner.address); // EIP-7702: the owner's address is the account
+```
+:::
+
+```text
+0x3fA1...92c4
+```
+
+Safe 拥有自己的地址，该地址由其所有者推导得出。Alchemy 智能钱包在首次调用时通过 EIP-7702 将所有者 EOA 升级为 Modular Account v2，因此账户沿用所有者的地址。请使用你可以接受被升级的密钥。
+
+请从 [水龙头](/cn/how-to/use-faucet) 获取测试网 USDT0 并充值到该账户地址，除非有 paymaster 代付 gas。
+
+:::note
+Pimlico 的 Bundler 会拒绝 gas 价格低于其自身 gas 价格的用户操作。使用 Pimlico URL 时，请在 Safe 客户端上设置 `userOperation.estimateFeesPerGas`，使其通过 `createPimlicoClient` 读取 `getUserOperationGasPrice()`。
+:::
+
+## 3. 将其传入 `createStable`
+
+```ts
+import { createStable, Network } from "@stablechain/sdk";
+
+const stable = createStable({ network: Network.Testnet, walletClient });
+```
+
+```text
+StableClient { transfer, quoteBridge, bridge, prepareBridgeCalldata, estimateBridgeTime, trackBridge, quoteSwap, swap, authorization, earn }
+```
+
+无需类型转换：`walletClient` 的类型为 `StableWalletClient`，它接受 viem `WalletClient` 或任意 viem `Client`。如果客户端无法发送交易，`createStable` 会抛出 `StableValidationError`。
+
+## 4. 发送操作
+
+像往常一样调用任意写入方法。需要授权的操作（`bridge`、`swap` 和 `earn.deposit`）会将授权与操作放入同一个批处理中。其余操作（`transfer`、`earn.withdraw`、`earn.redeem` 和 `earn.incentiveRewards.claim`）以单次调用的形式走相同的路径。
+
+```ts
+const { txHash } = await stable.transfer({
+  from: "0xYourSmartAccount", // safe.address, or owner.address with Alchemy
+  to: "0xRecipient",
+  amount: 0.01,
+  token: "0x78Cf24370174180738C5B8E352B6D14c83a6c9A9", // USDT0 on Stable Testnet
+});
+
+console.log(`https://testnet.stablescan.xyz/tx/${txHash}`);
+```
+
+```text
+https://testnet.stablescan.xyz/tx/0x4b7e...c210
+```
+
+`txHash` 是承载该批处理的交易。使用 Safe 时，SDK 还会检查用户操作自身的 `success` 标志，因为用户操作可能在一笔执行成功的捆绑交易中回滚。回滚时会抛出 `StableTransactionError`。
+
+## 5. 以账户身份签署 ERC-3009 授权
+
+`stable.authorization` 以智能账户本身的身份进行签名。USDT0 通过账户的 `isValidSignature`（ERC-1271）检查签名，因此该账户可以使用任何人都能提交的 [ERC-3009](/cn/explanation/erc-3009) 授权进行支付。
+
+```ts
+const USDT0 = "0x78Cf24370174180738C5B8E352B6D14c83a6c9A9"; // USDT0 on Stable Testnet
+
+const signed = await stable.authorization.signTransferAuthorization({
+  token: USDT0,
+  to: "0xVendor",
+  value: 1_250_000n, // 1.25 USDT0, raw 6-decimal units
+  validBefore: BigInt(Math.floor(Date.now() / 1000) + 3600),
+});
+
+const check = await stable.authorization.verifyAuthorization({ token: USDT0, signed });
+console.log(signed.signatureType, check.ok);
+```
+
+```text
+erc1271 true
+```
+
+:::warning
+账户必须先完成部署，才能签署授权。代币会请求账户检查签名，而未部署的账户无法响应，因此 SDK 会抛出带有 `field: "from"` 的 `StableValidationError`。请先从该账户发送任意一笔交易，例如第 4 步中的转账。
+:::
+
+:::note
+`authorization` 方法的 `token` 默认为主网 USDT0，即使在 `Network.Testnet` 客户端上也是如此。在测试网上，请在每次调用时传入 `token`。
+:::
+
+## 使用通行密钥作为所有者
+
+Safe 的所有者可以是通行密钥（passkey）：一种 WebAuthn 凭证，例如 Touch ID、Windows Hello 或安全密钥。此时每个用户操作和每个 ERC-3009 授权都会触发一次设备提示，并且不存在任何私钥。SDK 无需任何改动，因为它只看到 Safe 的客户端。
+
+只需创建一次凭证，并保存其 `id` 和 `publicKey`。然后将其设为 Safe 的所有者，并让 Safe 指向部署在 Stable 上的 P-256 验证合约：
+
+```ts
+import { toSafeSmartAccount } from "permissionless/accounts";
+import { createWebAuthnCredential, entryPoint07Address, toWebAuthnAccount } from "viem/account-abstraction";
+
+const credential = await createWebAuthnCredential({ name: "My app" }); // device prompt
+const passkey = toWebAuthnAccount({ credential });
+
+const safe = await toSafeSmartAccount({
+  client: publicClient,
+  owners: [passkey],
+  version: "1.4.1",
+  entryPoint: { address: entryPoint07Address, version: "0.7" },
+  safeP256VerifierAddress: "0xc2b78104907F722DABAc4C69f826a522B2754De4", // Daimo P-256 verifier
+});
+
+console.log(safe.address);
+```
+
+```text
+0x83E5...67Bd
+```
+
+完全按照第 2 步到第 5 步构建客户端并调用 SDK。第一个操作会部署 Safe 并通过 `SafeWebAuthnSharedSigner` 注册通行密钥，因此 Safe 无需为每个凭证单独部署签名合约。
+
+:::warning
+务必传入 `safeP256VerifierAddress`。permissionless 默认使用 Safe 位于 `0xA86e0054C51E4894D88762a017ECc5E5235f5DBA` 的 P-256 验证合约，而该合约并未部署在 Stable 主网或测试网上。使用默认值时，每个通行密钥签名都会失败，Bundler 也会拒绝每个用户操作。上文中的 Daimo 验证合约已部署在这两个网络上。
+:::
+
+通行密钥绑定到你应用的域名（即 WebAuthn 依赖方），因此在 `localhost` 上创建的凭证无法在你的生产域名上使用。SDK 仓库中的 `examples/core` 应用有一个 Passkey 标签页，可在测试网上运行此流程。
+
+## 通过 EIP-7702 从私钥进行批处理
+
+使用私钥签名的服务端或脚本同样可以进行批处理，无需 Bundler，也无需智能钱包库。使用 `@stablechain/sdk/eip7702` 子路径中的 `withEip7702` 包装钱包客户端即可。首次写入会通过 [EIP-7702](/cn/explanation/eip-7702) 将 EOA 升级为 Alchemy 的 Modular Account v2，此后在 Stable 上的每个操作都会作为一笔从 EOA 发给自身的交易发出。地址和密钥保持不变。需要 `@stablechain/sdk` 1.3.0 或更高版本。
+
+```ts
+import { createStable, Network } from "@stablechain/sdk";
+import { withEip7702 } from "@stablechain/sdk/eip7702";
+import { createWalletClient, http } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { stableTestnet } from "viem/chains";
+
+const owner = privateKeyToAccount(process.env.OWNER_PRIVATE_KEY as `0x${string}`);
+const walletClient = createWalletClient({ account: owner, chain: stableTestnet, transport: http() });
+
+const stable = createStable({ network: Network.Testnet, walletClient: withEip7702(walletClient) });
+
+const { txHash } = await stable.transfer({
+  from: owner.address,
+  to: "0xRecipient",
+  amount: 0.01,
+  token: "0x78Cf24370174180738C5B8E352B6D14c83a6c9A9", // USDT0 on Stable Testnet
+});
+
+console.log(`https://testnet.stablescan.xyz/tx/${txHash}`);
+```
+
+```text
+https://testnet.stablescan.xyz/tx/0x9c1d...7a02
+```
+
+第一笔交易是 type-4 交易，同时携带委托和批处理。之后的交易都是普通的 EIP-1559 交易。首次调用前，请向该 EOA 充值测试网 USDT0 作为 gas。
+
+- **最后再包装。** 请在对客户端执行任何 `.extend()` 之后再调用 `withEip7702`，否则扩展后的客户端会丢失批处理发送器，转而一次发送一笔交易。
+- **首次调用期间保持密钥空闲。** 如果在委托尚未上链时该密钥又发送了另一笔交易，链会跳过该授权，批处理将不执行任何操作。SDK 会检测到这种情况，并抛出带有 `phase: "receipt"` 的 `StableTransactionError`。请在密钥空闲后重试。
+- **已有委托。** 已经使用 Modular Account v2 的 EOA（例如由第 2 步中的 Alchemy 客户端设置的 EOA）会被直接使用。委托给其他任何合约的 EOA 会被拒绝，SDK 绝不会替换其委托。
+- **ERC-3009 仍然可用。** 升级后账户拥有代码，因此 USDT0 通过 ERC-1271 检查签名。委托合约接受所有者的 ECDSA 签名，因此 `stable.authorization` 的签名方式与之前相同。
+
+:::warning
+请使用你可以接受被升级的密钥。在你通过委托给 `address(0)` 将其清除之前，委托合约对该 EOA 拥有完全控制权。第一笔（即进行委托的）交易无法通过 Gas 豁免发送，因为 Gas 豁免会拒绝 type-4 交易。
+:::
+
+SDK 仓库中的 `examples/core` 应用可通过 `bun run eip7702` 在测试网上运行此流程。
+
+## SDK 如何选择发送路径
+
+| **客户端** | **发送方式** |
+| :--- | :--- |
+| viem 智能账户客户端，例如通过 permissionless 实现的 Safe | 使用 `sendUserOperation`，然后检查用户操作的 `success`。 |
+| 具有 `sendCalls` 但没有 `sendTransaction` 的客户端，例如 Alchemy 智能钱包 | 使用 `sendCalls`，然后执行 `waitForCallsStatus`。 |
+| 报告该链 `atomic: "supported"` 的浏览器钱包 (EIP-5792) | 使用 `sendCalls` 并设置 `forceAtomic: true`。 |
+| 在 Stable 上使用 `withEip7702` 包装的私钥客户端 | 一笔从 EOA 发给自身、调用 `executeBatch` 的交易。 |
+| 其他任何情况，包括未包装的私钥或报告 `atomic: "ready"` 的钱包 | 一次一笔交易。SDK 从不要求钱包升级 EOA。 |
+
+支持 EIP-5792 原子批处理的浏览器钱包无需任何设置：传入其 `WalletClient`，SDK 就会通过它进行批处理。
+
+## 限制
+
+- **每个客户端仅限一条链。** 智能账户客户端绑定到其所在的链。如需从其他链跨链，请为该链构建客户端，并用它创建第二个 `createStable`。SDK 会抛出带有 `field: "walletClient"` 的 `StableValidationError`，而不是从错误的链发送。
+- **不切换链。** SDK 从不在智能账户客户端上调用 `switchChain`。
+- **跨链费用不被代付。** 跨链的 LayerZero 消息传递费用作为 `msg.value` 支付，而 paymaster 不承担这部分费用。即使使用 paymaster，也请在源链上持有原生 gas。
+- **使用授权，而非 permit。** `earn.deposit` 在批处理中发送 `approve`，而不是签署 permit。
+- **读取需要 Public Client。** 智能钱包客户端通过 Bundler 或钱包 API 发送请求，这些接口不支持 `eth_call`。请通过 Public Client 读取链状态，或在 `createStable` 中传入 `rpc` 供 SDK 自身读取使用。
+
+## 下一步推荐
+
+- [**SDK 参考文档**](/cn/reference/sdk#智能钱包)：查看所有支持批处理的方法以及完整的 `StableConfig`。
+- [**Stable 上的钱包**](/cn/reference/wallets)：比较 Stable 上的 Safe、Alchemy 及其他智能账户提供商。
+- [**ERC-3009**](/cn/explanation/erc-3009)：了解签名授权如何让付款方在不持有 gas 的情况下完成转账。

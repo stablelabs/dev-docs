@@ -1,6 +1,6 @@
 ---
 source_path: how-to/sdk-with-viem.mdx
-source_sha: a535f0da2a161efa5191b880e3a4d1b1b2dfa06d
+source_sha: bf8f35396e0cc40271ca192c21b6e4d30588f507
 title: "viem과 함께 SDK 사용하기"
 description: "private-key Account, 브라우저 Transport, viem WalletClient 또는 스마트 지갑을 사용하여 @stablechain/sdk로 서명하세요."
 diataxis: "how-to"
@@ -105,63 +105,7 @@ const { txHash } = await stable.transfer({ from, to: "0xRecipient", amount: 5 })
 
 ## 스마트 지갑
 
-스마트 지갑의 클라이언트를 `walletClient`로 전달하세요. SDK는 각 작업을 하나의 원자적(atomic) 배치로 전송하므로, 스왑 시 `approve`와 스왑 작업이 하나의 사용자 작업(User Operation)으로 처리됩니다. `@stablechain/sdk` 1.2.0 버전 이상이 필요합니다. SDK는 별도의 의존성을 추가하지 않으므로, 직접 스마트 지갑 라이브러리를 설치하세요.
-
-:::code-group
-```ts [Safe (permissionless)]
-import { createStable, Network } from "@stablechain/sdk";
-import { createSmartAccountClient } from "permissionless";
-import { toSafeSmartAccount } from "permissionless/accounts";
-import { createPublicClient, http } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { stable as stableChain } from "viem/chains";
-
-const owner = privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`);
-const publicClient = createPublicClient({ chain: stableChain, transport: http() });
-
-const safe = await toSafeSmartAccount({ client: publicClient, owners: [owner], version: "1.4.1" });
-const walletClient = createSmartAccountClient({
-  account: safe,
-  chain: stableChain,
-  bundlerTransport: http(process.env.BUNDLER_URL),
-});
-
-const stable = createStable({ network: Network.Mainnet, walletClient });
-const { txHash } = await stable.swap({ fromToken, toToken, amount: 10 });
-```
-
-```ts [Alchemy 스마트 지갑]
-import { createStable, Network } from "@stablechain/sdk";
-import { alchemyWalletTransport, createSmartWalletClient } from "@alchemy/wallet-apis";
-import { privateKeyToAccount } from "viem/accounts";
-import { stable as stableChain } from "viem/chains";
-
-const owner = privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`);
-
-const walletClient = createSmartWalletClient({
-  transport: alchemyWalletTransport({ apiKey: process.env.ALCHEMY_API_KEY }),
-  chain: stableChain,
-  signer: owner,
-});
-
-const stable = createStable({ network: Network.Mainnet, walletClient });
-const { txHash } = await stable.swap({ fromToken, toToken, amount: 10 });
-```
-:::
-
-```text
-{ txHash: "0x4b7e...c210", toAmount: 0.0024 }
-```
-
-`txHash`는 배치를 수행한 트랜잭션입니다. 두 클라이언트 모두 가스 비용을 대납할 수 있는 선택적 페이마스터(paymaster)를 지원합니다. EIP-5792를 통해 원자적 배치를 지원하는 브라우저 지갑 또한 별도의 설정 없이 하나의 배치로 처리됩니다. SDK가 전송 경로를 선택하는 방식은 레퍼런스의 [Smart wallets](/ko/reference/sdk#smart-wallets)를 확인하세요.
-
-:::warning
-스마트 계정 클라이언트는 하나의 체인에 바인딩됩니다. 다른 체인에서 브리징하려면 해당 체인에 맞는 클라이언트를 빌드하세요. 잘못된 체인에서 전송하려고 하면 SDK가 `StableValidationError`를 발생시킵니다.
-:::
-
-:::note
-스마트 지갑 클라이언트는 번들러나 지갑 API를 통해 전송하므로 `eth_call`에 응답하지 않습니다. 체인 상태를 읽으려면 퍼블릭 클라이언트를 사용하거나 `createStable`에 `rpc`를 전달하세요.
-:::
+Safe(permissionless 사용) 또는 Alchemy 스마트 지갑과 같은 스마트 지갑의 클라이언트를 `walletClient`로 전달하세요. SDK는 각 작업의 승인과 실행을 하나의 원자적 배치로 전송합니다. `@stablechain/sdk` 1.2.0 이상이 필요합니다. 설정 방법은 [스마트 지갑과 함께 SDK 사용하기](/ko/how-to/sdk-with-smart-wallets)를 참조하세요.
 
 ## 모드 선택
 
@@ -174,6 +118,7 @@ const { txHash } = await stable.swap({ fromToken, toToken, amount: 10 });
 
 ## 다음 권장 사항
 
+- [**스마트 지갑과 함께 사용하기**](/ko/how-to/sdk-with-smart-wallets): Safe 또는 Alchemy 스마트 지갑에서 승인과 작업을 배치 처리하세요.
 - [**wagmi와 함께 사용하기**](/ko/how-to/sdk-with-wagmi): wagmi 훅을 통해 SDK를 React 앱에 연결하세요.
 - [**SDK 레퍼런스**](/ko/reference/sdk): 모든 설정 필드, 메서드, 열거형(enum), 오류 클래스에 대한 설명입니다.
 - [**SDK 퀵스타트**](/ko/tutorial/sdk-quickstart): 테스트넷에서 첫 번째 전송, 브리지, 스왑을 실행해 보세요.

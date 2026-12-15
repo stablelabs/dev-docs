@@ -14,11 +14,15 @@ import { BASE_PATH } from './base-path'
 type Plugin = {
   name: string
   enforce?: 'pre' | 'post'
+  configResolved?: (config: { command: string; build: { ssr?: unknown } }) => void
   transform?: (code: string, id: string) => string | null
+  buildEnd?: (error?: Error) => void
   transformIndexHtml?: (html: string) => string
 }
 
-type Patch = { file: string; from: string; to: string }
+/** `build`: the Vite build that must bundle the file (Vocs builds the
+ * client and the prerender server separately). */
+type Patch = { file: string; build: 'client' | 'server'; from: string; to: string }
 
 const PATCHES: Patch[] = [
   // Prerendering: the StaticRouter gets the base path as its basename but the
@@ -26,6 +30,7 @@ const PATCHES: Patch[] = [
   // page comes out empty (wevm/vocs#622, closed against v2 without a 1.x fix).
   {
     file: '/vocs/_lib/app/index.server.js',
+    build: 'server',
     from: 'StaticRouter, { location: location, basename: basePath',
     to: "StaticRouter, { location: `${basePath ?? ''}${location}`, basename: basePath",
   },
@@ -35,11 +40,13 @@ const PATCHES: Patch[] = [
   // resolves against the current page, which is what they mean.
   {
     file: '/vocs/_lib/app/components/mdx/Anchor.js',
+    build: 'client',
     from: 'href: `${pathname}${href}`',
     to: 'href: href',
   },
   {
     file: '/vocs/_lib/app/components/SkipLink.js',
+    build: 'client',
     from: 'href: `${pathname}#${skipLinkId}`',
     to: 'href: `#${skipLinkId}`',
   },
@@ -48,15 +55,21 @@ const PATCHES: Patch[] = [
   // root-relative (`/en/…`, `/images/…`). Prefix them when rendering.
   {
     file: '/vocs/_lib/app/components/SearchDialog.js',
+    build: 'client',
     from: '__html: result.html }',
     to: `__html: result.html.replace(/(href|src)="\\/(?!\\/|${BASE_PATH.slice(1)}\\/)/g, '$1="${BASE_PATH}/') }`,
   },
 ]
 
 function vocsSourcePatches(): Plugin {
+  let build: Patch['build'] | undefined // undefined: dev server, no check
+  const applied = new Set<string>()
   return {
     name: 'stable-docs:vocs-source-patches',
     enforce: 'pre',
+    configResolved(config) {
+      if (config.command === 'build') build = config.build.ssr ? 'server' : 'client'
+    },
     transform(code, id) {
       const path = id.split('?')[0].replace(/\\/g, '/')
       const patch = PATCHES.find(({ file }) => path.endsWith(file))
@@ -66,7 +79,19 @@ function vocsSourcePatches(): Plugin {
           `${patch.file} no longer contains "${patch.from}". Check whether this ` +
             'Vocs version still needs the fix in docs/lib/vite-base-path-fixes.ts.',
         )
+      applied.add(patch.file)
       return code.replace(patch.from, patch.to)
+    },
+    // A Vocs upgrade that moves or renames a patched file would otherwise skip
+    // the patch silently (for the prerender one: every page built empty).
+    buildEnd(error) {
+      if (error || !build) return
+      const missing = PATCHES.filter((p) => p.build === build && !applied.has(p.file))
+      if (missing.length)
+        throw new Error(
+          `Vocs patches not applied: ${missing.map((p) => p.file).join(', ')}. ` +
+            'The files moved or were renamed; update docs/lib/vite-base-path-fixes.ts.',
+        )
     },
   }
 }

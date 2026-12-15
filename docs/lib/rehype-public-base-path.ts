@@ -26,20 +26,27 @@ const URL_ATTRIBUTES = new Set(['src', 'href', 'srcSet', 'poster'])
 export function isPublicPath(value: string): boolean {
   if (!value.startsWith('/') || value.startsWith('//')) return false
   const first = value.slice(1).split(/[/?#]/)[0]
-  return PUBLIC_ENTRIES.has(decodeURIComponent(first))
+  try {
+    return PUBLIC_ENTRIES.has(decodeURIComponent(first))
+  } catch {
+    return false // malformed escape, e.g. a stray `%`: not a public file
+  }
 }
 
 type Node = {
   type: string
+  tagName?: string
   properties?: Record<string, unknown>
   attributes?: { type: string; name?: string; value?: unknown }[]
   children?: Node[]
 }
 
 function rewrite(node: Node): void {
-  // Markdown images and plain HTML elements.
+  // Markdown images and plain HTML elements. Markdown links (`<a>`) are left
+  // alone: Vocs renders them through its router, which adds the base itself.
   if (node.type === 'element' && node.properties) {
     for (const name of URL_ATTRIBUTES) {
+      if (name === 'href' && node.tagName === 'a') continue
       const value = node.properties[name]
       if (typeof value === 'string' && isPublicPath(value))
         node.properties[name] = withBase(value)

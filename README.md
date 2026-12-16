@@ -46,6 +46,9 @@ npm run check         # full local verification gate
   (`wrangler.jsonc`) as static files from `docs/dist`. Its routes,
   `www.stable.xyz/docs` and `www.stable.xyz/docs/*`, run before the main site's
   Worker.
+- **Response headers:** `docs/_headers`, copied into `docs/dist` by
+  `npm run docs:build`: frame protection and a report-only Content Security
+  Policy that reports to PostHog. `worker/headers.test.ts` checks it.
 - **Deploys:** every push to `main` builds and deploys
   (`.github/workflows/deploy.yml`). Pull requests never deploy.
 - **The `/docs` base path:** set once in `vocs.config.ts` (`basePath`). Link

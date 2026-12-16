@@ -1,0 +1,20 @@
+# Response headers for every file the docs Worker serves. `npm run docs:build`
+# copies this file to docs/dist/_headers, the root of the Worker's assets
+# directory, where Cloudflare reads it. HSTS and nosniff come from the
+# stable.xyz zone, not from here.
+#
+# Content-Security-Policy is enforced and holds only frame-ancestors: nobody
+# may frame the docs. Content-Security-Policy-Report-Only is the full policy,
+# reported to PostHog and never blocking:
+#   - the sha256 source is the inline PostHog snippet (docs/lib/analytics.ts);
+#     change the snippet and the hash must change too
+#     (worker/headers.test.ts checks this).
+#   - 'unsafe-eval': Vocs rebuilds the functions in vocs.config.ts (head,
+#     search.filter) in the browser with new Function() when its bundle loads.
+#   - PostHog loads array.js and its extensions from us-assets.i.posthog.com
+#     and sends events to us.i.posthog.com.
+/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-R+JtJVPlSsGSJHDDOXrTauSvRiYkQRxpxhTrPBr5HS4=' 'unsafe-eval' https://us-assets.i.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://us.i.posthog.com https://us-assets.i.posthog.com; frame-src 'none'; worker-src 'self' blob: data:; manifest-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri https://us.i.posthog.com/report/?token=phc_NpoXZtEp7eBCCrKYFxcrfyYqEad6g6x9U3fw87YNPx8&sample_rate=1; report-to posthog
+  Reporting-Endpoints: posthog="https://us.i.posthog.com/report/?token=phc_NpoXZtEp7eBCCrKYFxcrfyYqEad6g6x9U3fw87YNPx8&sample_rate=1"

@@ -1,4 +1,5 @@
 import './Landing.css'
+import { withBase } from '../lib/base-path'
 
 /* Single-fold landing for Stable — no scroll.
    Use-case-led: cards describe what you do on Stable (send payments, settle
@@ -38,19 +39,19 @@ const paths: Path[] = [
   {
     title: 'Send payments',
     pain: 'Move USDT0 natively — P2P transfers, recurring subscriptions, invoice settlement, and pay-per-call APIs. Instant and sub-cent.',
-    href: '/en/explanation/payments-overview',
+    href: withBase('/en/explanation/payments-overview'),
     icon: I.card,
   },
   {
     title: 'Settle cross-border',
     pain: 'Reach an off-ramp network across Africa and the Middle East. Pay out into named accounts without building bank relationships from scratch.',
-    href: '/en/reference/ramps',
+    href: withBase('/en/reference/ramps'),
     icon: I.globe,
   },
   {
     title: 'Make agentic payments',
-    pain: 'Let autonomous agents pay per request through MCP servers and packaged skills wired into AI editors.',
-    href: '/en/explanation/agent-settlement',
+    pain: 'Let autonomous agents pay per request over HTTP with x402, or through paid MCP tools they call from a prompt.',
+    href: withBase('/en/explanation/agent-settlement'),
     pilot: true,
     icon: I.agent,
   },
@@ -68,12 +69,12 @@ export function Landing() {
       <section className="sl-fold">
         <header className="sl-hero">
           <img
-            src="/images/stable-wordmark-dark.svg"
+            src={withBase('/images/stable-wordmark-dark.svg')}
             alt="Stable"
             className="sl-logo sl-logo--light"
           />
           <img
-            src="/images/stable-wordmark-light.svg"
+            src={withBase('/images/stable-wordmark-light.svg')}
             alt="Stable"
             className="sl-logo sl-logo--dark"
           />
@@ -101,7 +102,7 @@ export function Landing() {
               <span className="sl-search__label">Search the docs</span>
               <kbd className="sl-search__kbd">/</kbd>
             </button>
-            <a className="sl-cta" href="/en/explanation/learn-overview">
+            <a className="sl-cta" href={withBase('/en/explanation/learn-overview')}>
               Read the docs <Arrow />
             </a>
           </div>
@@ -130,9 +131,9 @@ export function Landing() {
             ))}
           </ul>
           <div className="sl-trust__links">
-            <a href="/en/reference/connect">Connect to the network</a>
-            <a href="/en/reference/mainnet-information">Network status</a>
-            <a href="/en/reference/developer-assistance">Get support</a>
+            <a href={withBase('/en/reference/connect')}>Connect to the network</a>
+            <a href={withBase('/en/reference/mainnet-information')}>Network status</a>
+            <a href={withBase('/en/reference/developer-assistance')}>Get support</a>
           </div>
         </div>
       </section>

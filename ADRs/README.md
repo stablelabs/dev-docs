@@ -34,3 +34,4 @@ Each ADR should follow this general structure:
 - [DR005: Styleguide enforcement](./DR005_Styleguide_Enforcement.md) — mechanical rules in a single `RULES` source enforced by `verify-style.mjs`, surfaced on PRs as a sticky comment + inline applyable suggestions; judgment rules stay prose.
 - [DR006: PostHog Analytics Integration](./DR006_PostHog_Analytics.md) — restore Mintlify-era PostHog via the Vocs `head` option (snippet, not posthog-js); SPA pageviews via `capture_pageview: 'history_change'`
 - [DR007: Analytics Consent Gate](./DR007_Analytics_Consent.md) — opt-in consent for the DR006 PostHog integration (GDPR/ePrivacy); inits opted-out + cookieless, site-wide banner via the `Layout` slot, withdraw via a footer link
+- [DR008: Shared Consent Cookie](./DR008_Shared_Consent_Cookie.md) — amends DR007: the choice lives in the `stable_analytics_consent` cookie shared by every `*.stable.xyz` property, written exactly as `stable-web` writes it

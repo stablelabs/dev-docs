@@ -1,0 +1,18 @@
+// Permanent redirects from the docs' old hostname (docs.stable.xyz) to their
+// new URLs under www.stable.xyz/docs. A Worker of its own, so the docs Worker
+// stays a plain static site; see worker/legacy-redirects.ts.
+//
+// Deployed by hand, once, not by the deploy workflow:
+//
+//   npx --yes wrangler@4 deploy -c wrangler.redirects.jsonc
+//
+// The hostname is a Custom Domain. If another Worker still holds it, Wrangler
+// asks whether to move it to this one.
+{
+  "name": "docs-legacy-redirects",
+  "main": "worker/legacy-redirects.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "docs.stable.xyz", "custom_domain": true }]
+}

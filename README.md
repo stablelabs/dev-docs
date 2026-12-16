@@ -1,8 +1,8 @@
 # Stable Docs
 
-The source for [docs.stable.xyz](https://docs.stable.xyz) — Stable's stablecoin
-payments, liquidity, and infrastructure documentation. Built with
-[Vocs](https://vocs.dev) and deployed to Cloudflare (see `wrangler.jsonc`).
+The source for [www.stable.xyz/docs](https://www.stable.xyz/docs/) — Stable's
+stablecoin payments, liquidity, and infrastructure documentation. Built with
+[Vocs](https://vocs.dev) and deployed to Cloudflare (see [Hosting](#hosting)).
 
 ## Architectural Design Records (ADRs)
 
@@ -35,10 +35,32 @@ Requires Node `>=22` (see `.nvmrc`).
 nvm use
 npm install
 npm run docs:dev      # local dev server
-npm run docs:build    # static build (outputs to docs/dist)
-npm run docs:preview  # preview the production build
+npm run docs:build    # static build (outputs to docs/dist/docs, plus sitemap.xml)
+npm run docs:preview  # serve the build as the Worker does, at localhost:8787/docs/
 npm run check         # full local verification gate
 ```
+
+## Hosting
+
+- **Where:** `www.stable.xyz/docs`, served by the `dev-docs` Worker
+  (`wrangler.jsonc`) as static files from `docs/dist`. Its routes,
+  `www.stable.xyz/docs` and `www.stable.xyz/docs/*`, run before the main site's
+  Worker.
+- **Response headers:** `docs/_headers`, copied into `docs/dist` by
+  `npm run docs:build`: frame protection and a report-only Content Security
+  Policy that reports to PostHog. `worker/headers.test.ts` checks it.
+- **Deploys:** every push to `main` builds and deploys
+  (`.github/workflows/deploy.yml`). Pull requests never deploy.
+- **The `/docs` base path:** set once in `vocs.config.ts` (`basePath`). Link
+  pages as `/en/…` in content; Vocs adds the base. Root-relative links to files
+  in `docs/public` (`/images/…`) are prefixed at build time
+  (`docs/lib/rehype-public-base-path.ts`), and
+  `docs/lib/vite-base-path-fixes.ts` patches the spots where Vocs itself
+  ignores the base.
+- **The old hostname:** `docs.stable.xyz` 301s every path to the same page under
+  `www.stable.xyz/docs`, from the `docs-legacy-redirects` Worker
+  (`worker/legacy-redirects.ts`, `wrangler.redirects.jsonc`). It's deployed by
+  hand, not by CI: `npx --yes wrangler@4 deploy -c wrangler.redirects.jsonc`.
 
 ## Before editing
 

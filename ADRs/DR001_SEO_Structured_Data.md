@@ -62,7 +62,7 @@ classic crawlers and LLMs):
 - **`Organization`** (`@id: https://stable.xyz/#organization`) — `name` "Stable",
   `alternateName` "StableChain", `url`, `logo`, and `sameAs` (X, Discord). Referenced by
   `@id` from every page's `publisher` / `author`.
-- **`WebSite`** (`@id: https://docs.stable.xyz/#website`) — `name`, `description`,
+- **`WebSite`** (`@id: https://www.stable.xyz/docs/#website`) — `name`, `description`,
   `publisher` → Organization, and `inLanguage` for all three locales.
 
 No `SearchAction` is declared: Vocs search is client-side with no query URL endpoint, and
@@ -189,7 +189,7 @@ Pretty-print and validate one built page's JSON-LD locally:
 ```bash
 python3 - <<'PY'
 import re, json
-html = open('docs/dist/en/reference/faq/index.html').read()
+html = open('docs/dist/docs/en/reference/faq/index.html').read()
 m = re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
 print(json.dumps(json.loads(m.group(1)), indent=2, ensure_ascii=False))
 PY
@@ -215,18 +215,18 @@ change, 2023) — expected, and the markup is still consumed by AI answer engine
 
 ### Step 5 — Post-deploy verification
 
-After deploying to docs.stable.xyz:
+After deploying to www.stable.xyz/docs:
 
 1. **View served HTML** (proves crawlers see it without running JS):
    ```bash
-   curl -s https://docs.stable.xyz/en/tutorial/quick-start | grep -o 'application/ld+json'
+   curl -s https://www.stable.xyz/docs/en/tutorial/quick-start/ | grep -o 'application/ld+json'
    ```
 2. **Run live URLs** through the two validators in Step 4.
 3. **Google Search Console** → *Enhancements* and *URL Inspection*: after Google recrawls,
    it reports detected structured-data items per URL (allow days/weeks for recrawl).
 4. **Check canonical + hreflang** are present:
    ```bash
-   curl -s https://docs.stable.xyz/cn/introduction/faq | grep -oE 'rel="canonical"[^>]*|hrefLang="[^"]*"'
+   curl -s https://www.stable.xyz/docs/cn/reference/faq/ | grep -oE 'rel="canonical"[^>]*|hrefLang="[^"]*"'
    ```
 
 ### What "passing" looks like

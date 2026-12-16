@@ -1,0 +1,48 @@
+name: worker-test
+
+# Tests the docs.stable.xyz redirect Worker and the docs Worker's response
+# headers (docs/_headers), and checks that both Worker configs build. Dry runs
+# only: nothing here contacts Cloudflare.
+
+on:
+  pull_request:
+    paths:
+      - 'worker/**'
+      - 'docs/_headers'
+      - 'docs/lib/analytics.ts'
+      - 'wrangler.jsonc'
+      - 'wrangler.redirects.jsonc'
+      - 'package.json'
+      - '.github/workflows/worker-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      # The headers test imports docs/lib/analytics.ts, which needs react.
+      - run: npm ci
+
+      - name: Worker tests
+        run: npm run test:worker
+
+      # The docs Worker's assets directory has to exist for its dry run; the
+      # real build runs in the deploy workflow. _headers goes in as the build
+      # puts it.
+      - name: Worker dry runs
+        run: |
+          mkdir -p docs/dist/docs
+          cp docs/_headers docs/dist/_headers
+          npx --yes wrangler@4 deploy --dry-run
+          npx --yes wrangler@4 deploy --dry-run -c wrangler.redirects.jsonc

@@ -12,5 +12,5 @@
     "noEmit": true,
     "lib": ["DOM", "DOM.Iterable", "ESNext"]
   },
-  "include": ["docs", "vocs.config.ts"]
+  "include": ["docs", "worker", "vocs.config.ts"]
 }

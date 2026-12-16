@@ -1,6 +1,6 @@
 ---
 source_path: explanation/eip-7702.mdx
-source_sha: 2d884a721684e308bd3ed502ebf69ba4de2bd1e6
+source_sha: a61a79b5d305c218ee8c12cc9b2559e99e31b120
 title: "EIP-7702"
 description: "批处理支付、支出限额以及用于 EOA 的会话密钥，无需新的账户或钱包迁移。"
 diataxis: "explanation"
@@ -49,6 +49,7 @@ EIP-7702 引入了一种新的交易类型（`0x04`），它带有一个 `author
 
 ## 接下来推荐
 
+-   [**SDK 中的 EIP-7702 批处理**](/cn/how-to/sdk-with-smart-wallets#通过-eip-7702-从私钥进行批处理)：用一个包装器升级私钥，并批处理每个 SDK 操作。
 -   [**使用 EIP-7702 进行账户抽象**](/cn/how-to/account-abstraction)：将多个调用从委托 EOA 批处理到一笔原子交易中。
 -   [**使用 EIP-7702 进行会话密钥**](/cn/how-to/session-keys)：在经过审计的智能账户上授予范围化、到期的 USDT0 津贴密钥。
 -   [**USDT0 作为 Gas**](/cn/explanation/usdt-as-gas-token)：了解 EIP-7702 交易运行的 Gas 模型。

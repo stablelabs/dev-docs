@@ -1,6 +1,6 @@
 ---
 source_path: reference/sdk.mdx
-source_sha: e3ddc2f3abece20d249ab43ebc6f218eaed24b7c
+source_sha: c63c068920542dadf08f2629f505471e7876345c
 title: "SDK 参考"
 description: "有关 @stablechain/sdk 的完整参考：转账、跨链、兑换、ERC-3009 授权、收益和存取方法、枚举以及错误类。"
 diataxis: "reference"
@@ -23,7 +23,7 @@ added 2 packages, audited 3 packages in 2s
 `viem >= 2.0.0` 是一个对等依赖项。该包发布为 [`@stablechain/sdk`](https://www.npmjs.com/package/@stablechain/sdk)。
 
 :::note
-原生的 USDT0 跨链路由以及 `bridge` 中的 `route` 参数需要 1.0.4 或更高版本。ERC-3009 授权、`estimateBridgeTime` 和 `trackBridge` 需要 1.0.5。XAUt0 跨链和 `route: "oft"` 需要 1.0.6，`prepareBridgeCalldata` 需要 1.0.7，而 PYUSD 需要 1.0.9。Uniswap v3 兑换需要 1.1.0 或更高版本。智能钱包客户端需要 1.2.0。在早期版本中，`bridge`、`quoteSwap` 和 `swap` 总是通过 LI.FI 进行。运行 `npm ls @stablechain/sdk` 以检查你所拥有的版本。
+原生的 USDT0 跨链路由以及 `bridge` 中的 `route` 参数需要 1.0.4 或更高版本。ERC-3009 授权、`estimateBridgeTime` 和 `trackBridge` 需要 1.0.5。XAUt0 跨链和 `route: "oft"` 需要 1.0.6，`prepareBridgeCalldata` 需要 1.0.7，而 PYUSD 需要 1.0.9。Uniswap v3 兑换需要 1.1.0 或更高版本。智能钱包客户端需要 1.2.0，EIP-7702 批处理（`@stablechain/sdk/eip7702`）需要 1.3.0。在早期版本中，`bridge`、`quoteSwap` 和 `swap` 总是通过 LI.FI 进行。运行 `npm ls @stablechain/sdk` 以检查你所拥有的版本。
 :::
 
 ## `createStable(config)`
@@ -77,11 +77,52 @@ SDK 会在运行时探测客户端并选择发送路径：
 | viem 智能账户客户端 (`account.type === "smart"`，例如通过 permissionless 实现的 Safe) | 使用 `sendUserOperation`，然后检查用户操作的 `success`，而不只是捆绑交易的状态。 |
 | 具有 `sendCalls` 但没有 `sendTransaction` 的客户端 (Alchemy 智能钱包) | 使用 `sendCalls`，然后执行 `waitForCallsStatus`。 |
 | 报告该链 `atomic: "supported"` 的注入式钱包 (EIP-5792) | 使用 `sendCalls` 并设置 `forceAtomic: true`。 |
-| 其他任何情况，包括本地密钥或报告 `atomic: "ready"` 的钱包 | 一次一笔交易。SDK 从不要求钱包升级 EOA。 |
+| 使用 `withEip7702` 包装的本地密钥（仅限 Stable） | 从 EOA 向自身发送一笔类型 4 交易，调用 Modular Account v2 的 `executeBatch`。请参阅 [EIP-7702 批处理](#eip-7702-批处理)。 |
+| 其他任何情况，包括未包装的本地密钥或报告 `atomic: "ready"` 的钱包 | 一次一笔交易。SDK 从不要求钱包升级 EOA。 |
 
 `txHash` 是承载该批次的交易。SDK 不会在智能账户客户端上调用 `switchChain`。智能账户客户端绑定到一条链，因此从另一条链跨链需要该链的客户端：如果发送到错误的链，SDK 会抛出 `field: "walletClient"` 的 `StableValidationError`。`earn.deposit` 发送的是授权（approval）而不是 permit 签名，因为授权与操作同处一个批次中。
 
-关于使用 Safe 或 Alchemy 智能钱包的设置，请参阅 [在 viem 中使用 SDK](/cn/how-to/sdk-with-viem#smart-wallets)。
+关于使用 Safe 或 Alchemy 智能钱包的设置，请参阅 [在智能钱包中使用 SDK](/cn/how-to/sdk-with-smart-wallets)。
+
+### EIP-7702 批处理
+
+使用 `withEip7702` 包装本地密钥钱包客户端，SDK 会在首次写入时通过 [EIP-7702](/cn/explanation/eip-7702) 将该 EOA 升级为 Alchemy 的 Modular Account v2。地址和密钥保持不变。此后，在 Stable 上的每个操作都会作为一笔从 EOA 发往自身的交易发送，`approve` 和操作由 `executeBatch` 批处理。第一笔交易还会携带委托。于 1.3.0 版本添加。
+
+```ts
+import { createStable, Network } from "@stablechain/sdk";
+import { withEip7702 } from "@stablechain/sdk/eip7702";
+import { createWalletClient, http } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { stable as stableChain } from "viem/chains";
+
+const walletClient = createWalletClient({
+  account: privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`),
+  chain: stableChain,
+  transport: http(),
+});
+
+const stable = createStable({ network: Network.Mainnet, walletClient: withEip7702(walletClient) });
+const { txHash } = await stable.swap({ fromToken, toToken, amount: 10 }); // 1st call: delegate + approve + swap
+```
+
+```text
+{ txHash: "0x9c1d...7a02", toAmount: 0.0024 }
+```
+
+| **导出** | **描述** |
+| :--- | :--- |
+| `withEip7702(walletClient)` | 返回附加了 EIP-7702 批处理发送器的客户端。将结果传给 `createStable`。 |
+| `MAV2_7702_DELEGATE` | SDK 设置的委托合约：Modular Account v2 `SemiModularAccount7702` v1.1.0，地址为 `0x77021100bd87b7008e5e1989d0eb38555d0d0000`，主网和测试网地址相同。 |
+
+- **可选子路径。** `@stablechain/sdk/eip7702` 是一个独立的入口点。不导入它的应用不会打包其中任何代码，未包装的本地密钥仍然一次发送一笔交易。
+- **仅限本地密钥。** 对于浏览器钱包（不签署 EIP-7702 授权）以及不带 `signAuthorization` 的 viem 版本，`withEip7702` 会抛出 `StableValidationError`。
+- **仅限 Stable。** 将客户端绑定到 Stable 主网或测试网，否则 `withEip7702` 会抛出错误。其他链上的步骤（例如从以太坊跨链）仍一次发送一笔交易。
+- **最后包装。** 在所有 `.extend()` 之后调用 `withEip7702`。扩展已包装的客户端会构建一个不带批处理发送器的新客户端。
+- **已有委托。** 已在 Modular Account v2（v1.0.0 或 v1.1.0，例如由 Alchemy 客户端设置）上的 EOA 会按原样使用。委托给其他任何合约的 EOA 会被拒绝并抛出 `StableValidationError`，绝不会被替换。要撤销升级，请将 EOA 委托给 `address(0)`。
+- **跳过的委托。** 如果因为该密钥在此期间发送了另一笔交易而导致链跳过授权，交易会成功但不执行任何操作。SDK 会在回执所在区块检查 EOA 的代码，并抛出带有 `phase: "receipt"` 的 `StableTransactionError`。请在密钥空闲后重试。
+- **在 Alchemy 中为同一账户。** 该委托合约与 Alchemy Wallet APIs 使用的相同，因此该账户之后可直接配合 `createSmartWalletClient` 使用（会话密钥、Gas 赞助），无需重新委托。
+- **Gas 豁免。** [`@stablechain/enterprise`](/cn/reference/enterprise-sdk) 拒绝类型 4 交易，因此第一笔委托交易无法获得 Gas 豁免。之后的交易是普通的 EIP-1559 交易。
+- **不支持 Safe。** Safe 1.4.1 和 1.5.0 拒绝与账户自身地址相同的所有者（`GS203`），而由其 EOA 密钥持有的 7702 Safe 正需要这样的所有者。
 
 ## `StableClient`
 
@@ -555,7 +596,7 @@ erc1271
 账户必须在签名之前部署。代币要求账户检查签名，而未部署的账户无法回答，因此 SDK 会抛出 `field: "from"` 的 `StableValidationError`。请先从该账户发送一笔交易。
 :::
 
-传入 `account` 以使用 EOA 密钥签名。EIP-7702 账户的所有者仍可签署普通的 ECDSA，其代理会接受该签名。
+传入 `account` 以使用 EOA 密钥签名。Modular Account v2 v1.1.0 上的 EIP-7702 账户的所有者仍可签署普通的 ECDSA，其代理会接受该签名。这涵盖了 [`withEip7702`](#eip-7702-批处理) 升级的每个 EOA，因此其签名方式不变。已在 v1.0.0 上的账户可以批处理，但不会对原始 ECDSA 签名响应 ERC-1271。
 
 ## `stable.earn`
 
@@ -955,3 +996,4 @@ StableTransactionError: transfer: wallet rejected or failed to switch to chain 9
 - [**SDK 快速入门**](/cn/tutorial/sdk-quickstart)：安装 SDK 并在测试网上运行你的第一次转账。
 - [**与 viem 配合使用**](/cn/how-to/sdk-with-viem)：在私钥、浏览器钱包和预构建签名者之间切换。
 - [**与 wagmi 配合使用**](/cn/how-to/sdk-with-wagmi)：通过 Hooks 将 SDK 集成到 React 应用中。
+- [**配合智能钱包使用**](/cn/how-to/sdk-with-smart-wallets)：从 Safe 或 Alchemy 智能钱包将每个操作作为一个原子批次发送。

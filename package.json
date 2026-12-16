@@ -8,15 +8,16 @@
   },
   "scripts": {
     "precheck": "npm run check:node",
-    "check": "npm run style:check && npm run i18n:check && npx tsc --noEmit && npm run structured-data:check && npm run docs:build",
+    "check": "npm run style:check && npm run i18n:check && npm run test:worker && npx tsc --noEmit && npm run structured-data:check && npm run docs:build",
     "check:node": "node docs/lib/check-node.mjs",
     "docs:dev": "vocs dev",
-    "docs:build": "NODE_OPTIONS=--max-old-space-size=${DOCS_BUILD_HEAP_MB:-7168} vocs build",
-    "docs:preview": "vocs preview",
+    "docs:build": "NODE_OPTIONS=--max-old-space-size=${DOCS_BUILD_HEAP_MB:-7168} vocs build --outDir dist/docs && node docs/lib/sitemap.mjs && node docs/lib/llms-base-path.mjs && cp docs/_headers docs/dist/_headers",
+    "docs:preview": "npx --yes wrangler@4 dev",
     "i18n:check": "node docs/lib/verify-i18n.mjs",
     "i18n:check:strict": "node docs/lib/verify-i18n.mjs --strict",
     "structured-data:check": "node --experimental-strip-types docs/lib/verify-structured-data.mts",
-    "style:check": "node docs/lib/verify-style.mjs"
+    "style:check": "node docs/lib/verify-style.mjs",
+    "test:worker": "node --experimental-strip-types --test \"worker/*.test.ts\""
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

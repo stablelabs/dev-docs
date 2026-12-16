@@ -1,44 +1,10 @@
 ---
 title: "Develop with AI"
-description: "Set up MCP servers, agent skills, and plain-text docs so AI editors and coding agents can build on Stable directly."
+description: "Set up agent skills, plain-text docs, and a context block so AI editors and coding agents can build on Stable directly."
 diataxis: "how-to"
 ---
 
-Stable provides MCP servers, agent skills, and plain-text documentation files so AI editors and coding agents can work with Stable directly. This page covers how to wire each piece into your workflow, a copy-pasteable context block for non-MCP AI tools, and starter prompts for common tasks.
-
-## MCP servers
-
-Stable runs two MCP servers. **Docs MCP** searches this docs site for concepts, guides, code snippets, and contract references. **Runtime MCP** interacts with the Stable chain for balance queries, transaction simulation, and execution.
-
-Both servers can be added to any MCP-compatible client.
-
-### Cursor
-
-Open your MCP configuration file and add:
-
-```json
-{
-  "mcpServers": {
-    "stable-docs": {
-      "url": "https://docs.stable.xyz/mcp"
-    },
-    "stable-runtime": {
-      "url": "https://runtime.stable.xyz/mcp"
-    }
-  }
-}
-```
-
-Restart Cursor. Verify by asking: "How do I send USDT0 on Stable?"
-
-### Claude Code
-
-```bash
-claude mcp add stable-docs https://docs.stable.xyz/mcp
-claude mcp add stable-runtime https://runtime.stable.xyz/mcp
-```
-
-Verify by asking: "Search Stable docs for Gas Waiver integration steps."
+Stable provides agent skills and plain-text documentation files so AI editors and coding agents can work with Stable directly. This page covers how to wire each piece into your workflow, a copy-pasteable context block for any AI tool, and starter prompts for common tasks.
 
 ## Agent skills
 
@@ -58,19 +24,17 @@ For the full skill definitions and source, see the [agent-skills repository](htt
 
 ## Plain-text docs
 
-For AI tools that do not support MCP, Stable documentation is available as static text files.
+Stable documentation is available as static text files for any AI tool.
 
 | **File** | **URL** | **Content** |
 | :--- | :--- | :--- |
-| `llms.txt` | [https://docs.stable.xyz/llms.txt](https://docs.stable.xyz/llms.txt) | Page index with titles and descriptions |
-| `llms-full.txt` | [https://docs.stable.xyz/llms-full.txt](https://docs.stable.xyz/llms-full.txt) | Full documentation in a single file |
-
-These files are static snapshots. For the most current content, use Docs MCP.
+| `llms.txt` | [https://www.stable.xyz/docs/llms.txt](https://www.stable.xyz/docs/llms.txt) | Page index with titles and descriptions |
+| `llms-full.txt` | [https://www.stable.xyz/docs/llms-full.txt](https://www.stable.xyz/docs/llms-full.txt) | Full documentation in a single file |
 
 ### Cursor
 
 1. Go to **Settings > Features > Docs**.
-2. Select **Add** and enter `https://docs.stable.xyz/llms-full.txt`.
+2. Select **Add** and enter `https://www.stable.xyz/docs/llms-full.txt`.
 3. Reference in chat with `@Stable`.
 
 ### Other tools

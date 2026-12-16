@@ -1,6 +1,6 @@
 ---
 source_path: how-to/sdk-with-viem.mdx
-source_sha: a535f0da2a161efa5191b880e3a4d1b1b2dfa06d
+source_sha: bf8f35396e0cc40271ca192c21b6e4d30588f507
 title: "在 viem 中使用 SDK"
 description: "通过私钥 Account、浏览器 Transport、viem WalletClient 或智能钱包使用 @stablechain/sdk 进行签名。"
 diataxis: "how-to"
@@ -105,63 +105,7 @@ const { txHash } = await stable.transfer({ from, to: "0xRecipient", amount: 5 })
 
 ## 智能钱包
 
-将智能钱包的客户端作为 `walletClient` 传入。SDK 会将每个操作作为一个原子批处理发送，因此 swap 的 `approve` 和 swap 操作会在同一个用户操作中完成。需要 `@stablechain/sdk` 1.2.0 或更高版本。SDK 不会添加额外依赖：请自行安装智能钱包库。
-
-:::code-group
-```ts [Safe (permissionless)]
-import { createStable, Network } from "@stablechain/sdk";
-import { createSmartAccountClient } from "permissionless";
-import { toSafeSmartAccount } from "permissionless/accounts";
-import { createPublicClient, http } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { stable as stableChain } from "viem/chains";
-
-const owner = privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`);
-const publicClient = createPublicClient({ chain: stableChain, transport: http() });
-
-const safe = await toSafeSmartAccount({ client: publicClient, owners: [owner], version: "1.4.1" });
-const walletClient = createSmartAccountClient({
-  account: safe,
-  chain: stableChain,
-  bundlerTransport: http(process.env.BUNDLER_URL),
-});
-
-const stable = createStable({ network: Network.Mainnet, walletClient });
-const { txHash } = await stable.swap({ fromToken, toToken, amount: 10 });
-```
-
-```ts [Alchemy 智能钱包]
-import { createStable, Network } from "@stablechain/sdk";
-import { alchemyWalletTransport, createSmartWalletClient } from "@alchemy/wallet-apis";
-import { privateKeyToAccount } from "viem/accounts";
-import { stable as stableChain } from "viem/chains";
-
-const owner = privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`);
-
-const walletClient = createSmartWalletClient({
-  transport: alchemyWalletTransport({ apiKey: process.env.ALCHEMY_API_KEY }),
-  chain: stableChain,
-  signer: owner,
-});
-
-const stable = createStable({ network: Network.Mainnet, walletClient });
-const { txHash } = await stable.swap({ fromToken, toToken, amount: 10 });
-```
-:::
-
-```text
-{ txHash: "0x4b7e...c210", toAmount: 0.0024 }
-```
-
-`txHash` 是执行该批处理的交易哈希。两个客户端都接受可选的 paymaster 来代付 gas。通过 EIP-5792 报告原子批处理的浏览器钱包也可以直接使用单个批处理，无需额外设置。有关 SDK 如何选择发送路径的详细信息，请参阅参考文档中的 [Smart wallets](/cn/reference/sdk#smart-wallets)。
-
-:::warning
-智能账户客户端绑定在特定的某一条链上。如需从其他链进行跨链（bridge），请为该链构建对应的客户端。SDK 在发送时如果发现链不匹配，会抛出 `StableValidationError`。
-:::
-
-:::note
-智能钱包客户端通过 Bundler 或钱包 API 发送请求，这些接口不支持 `eth_call`。请通过 Public Client 读取链状态，或在 `createStable` 中传入 `rpc` 地址。
-:::
+将智能钱包的客户端（例如通过 permissionless 使用的 Safe，或 Alchemy 智能钱包）作为 `walletClient` 传入。SDK 会将每个操作的授权和执行作为一个原子批次发送。需要 `@stablechain/sdk` 1.2.0 或更高版本。有关设置，请参阅[在智能钱包中使用 SDK](/cn/how-to/sdk-with-smart-wallets)。
 
 ## 模式选择
 
@@ -174,6 +118,7 @@ const { txHash } = await stable.swap({ fromToken, toToken, amount: 10 });
 
 ## 下一步推荐
 
+- [**配合智能钱包使用**](/cn/how-to/sdk-with-smart-wallets)：从 Safe 或 Alchemy 智能钱包批量发送授权和操作。
 - [**配合 wagmi 使用**](/cn/how-to/sdk-with-wagmi)：通过 wagmi hook 将 SDK 集成到 React 应用中。
 - [**SDK 参考文档**](/cn/reference/sdk)：查看所有配置项、方法、枚举和错误类。
 - [**SDK 快速入门**](/cn/tutorial/sdk-quickstart)：在测试网上运行你的第一次转账、跨链和兑换操作。

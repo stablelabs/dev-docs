@@ -1,0 +1,269 @@
+---
+source_path: how-to/sdk-with-smart-wallets.mdx
+source_sha: 73c1e68bfc2257c9af5a9dd40a8086610e5ba3bb
+title: "스마트 지갑과 함께 SDK 사용하기"
+description: "Safe 또는 Alchemy 스마트 지갑에서 SDK 작업을 전송하고, 각 승인과 작업을 하나의 원자적 배치로 처리하세요."
+diataxis: "how-to"
+---
+
+# 스마트 지갑과 함께 SDK 사용하기
+
+스마트 지갑의 클라이언트를 `createStable`에 `walletClient`로 전달하면 모든 SDK 작업이 하나의 원자적(atomic) 배치로 전송됩니다. 스왑의 `approve`와 스왑이 하나의 사용자 작업(User Operation)으로 처리되므로, 사용자는 한 번만 서명하며 승인만 되고 스왑은 실행되지 않는 상황이 생기지 않습니다. `@stablechain/sdk` 1.2.0 버전 이상이 필요합니다.
+
+```ts
+const stable = createStable({ network: Network.Testnet, walletClient: smartWalletClient });
+const { txHash } = await stable.swap({ fromToken, toToken, amount: 10 }); // approve + swap, one batch
+```
+
+```text
+{ txHash: "0x4b7e...c210", toAmount: 0.0024 }
+```
+
+SDK는 별도의 의존성을 추가하지 않습니다. 이미 사용 중인 스마트 지갑 라이브러리로 클라이언트를 빌드하면, SDK가 런타임에 해당 클라이언트가 지원하는 기능을 감지합니다. 이 가이드에서는 Stable 테스트넷에서 permissionless를 통한 Safe와 Alchemy 스마트 지갑을 다룹니다. 스마트 지갑 라이브러리 없이 일반 개인 키로 배치를 전송하려면 [EIP-7702로 개인 키에서 배치 전송하기](#eip-7702로-개인-키에서-배치-전송하기)를 참고하세요.
+
+## 1. SDK와 지갑 라이브러리 설치하기
+
+:::code-group
+```bash [Safe]
+npm install @stablechain/sdk viem permissionless
+```
+
+```bash [Alchemy]
+npm install @stablechain/sdk viem @alchemy/wallet-apis
+```
+:::
+
+```text
+added 3 packages, audited 4 packages in 3s
+```
+
+## 2. 스마트 지갑 클라이언트 빌드하기
+
+:::code-group
+```ts [Safe]
+import { createSmartAccountClient } from "permissionless";
+import { toSafeSmartAccount } from "permissionless/accounts";
+import { createPublicClient, http } from "viem";
+import { entryPoint07Address } from "viem/account-abstraction";
+import { privateKeyToAccount } from "viem/accounts";
+import { stableTestnet } from "viem/chains";
+
+const owner = privateKeyToAccount(process.env.OWNER_PRIVATE_KEY as `0x${string}`);
+const publicClient = createPublicClient({ chain: stableTestnet, transport: http() });
+
+const safe = await toSafeSmartAccount({
+  client: publicClient,
+  owners: [owner],
+  version: "1.4.1",
+  entryPoint: { address: entryPoint07Address, version: "0.7" },
+});
+
+const walletClient = createSmartAccountClient({
+  account: safe,
+  chain: stableTestnet,
+  client: publicClient,
+  bundlerTransport: http(process.env.STABLE_BUNDLER_URL), // ERC-4337 bundler, EntryPoint v0.7
+});
+
+console.log(safe.address);
+```
+
+```ts [Alchemy]
+import { alchemyWalletTransport, createSmartWalletClient } from "@alchemy/wallet-apis";
+import { privateKeyToAccount } from "viem/accounts";
+import { stableTestnet } from "viem/chains";
+
+const owner = privateKeyToAccount(process.env.OWNER_PRIVATE_KEY as `0x${string}`);
+
+const walletClient = createSmartWalletClient({
+  transport: alchemyWalletTransport({ apiKey: process.env.ALCHEMY_API_KEY }),
+  chain: stableTestnet,
+  signer: owner,
+  paymaster: { policyId: process.env.ALCHEMY_GAS_POLICY_ID }, // optional: sponsored gas
+});
+
+console.log(owner.address); // EIP-7702: the owner's address is the account
+```
+:::
+
+```text
+0x3fA1...92c4
+```
+
+Safe는 소유자로부터 파생된 자체 주소를 가집니다. Alchemy 스마트 지갑은 첫 호출 시 EIP-7702를 통해 소유자 EOA를 Modular Account v2로 업그레이드하므로, 계정은 소유자의 주소를 그대로 유지합니다. 업그레이드되어도 괜찮은 키를 사용하세요.
+
+페이마스터(paymaster)가 가스비를 대납하지 않는 경우, [Faucet](/ko/how-to/use-faucet)에서 받은 테스트넷 USDT0로 계정 주소에 자금을 충전하세요.
+
+:::note
+Pimlico의 번들러는 자체 가스 가격보다 낮게 책정된 사용자 작업을 거부합니다. Pimlico URL을 사용하는 경우, Safe 클라이언트에 `userOperation.estimateFeesPerGas`를 설정하여 `createPimlicoClient`의 `getUserOperationGasPrice()`를 읽도록 하세요.
+:::
+
+## 3. `createStable`에 전달하기
+
+```ts
+import { createStable, Network } from "@stablechain/sdk";
+
+const stable = createStable({ network: Network.Testnet, walletClient });
+```
+
+```text
+StableClient { transfer, quoteBridge, bridge, prepareBridgeCalldata, estimateBridgeTime, trackBridge, quoteSwap, swap, authorization, earn }
+```
+
+캐스팅은 필요하지 않습니다. `walletClient`의 타입은 `StableWalletClient`이며, viem `WalletClient` 또는 모든 viem `Client`를 허용합니다. 전송할 수단이 없는 클라이언트를 전달하면 `createStable`이 `StableValidationError`를 발생시킵니다.
+
+## 4. 작업 전송하기
+
+평소와 같이 쓰기 메서드를 호출하세요. 승인이 필요한 작업(`bridge`, `swap`, `earn.deposit`)은 승인을 실제 작업과 같은 배치에 포함합니다. 나머지(`transfer`, `earn.withdraw`, `earn.redeem`, `earn.incentiveRewards.claim`)는 같은 경로를 통해 단일 호출로 전송됩니다.
+
+```ts
+const { txHash } = await stable.transfer({
+  from: "0xYourSmartAccount", // safe.address, or owner.address with Alchemy
+  to: "0xRecipient",
+  amount: 0.01,
+  token: "0x78Cf24370174180738C5B8E352B6D14c83a6c9A9", // USDT0 on Stable Testnet
+});
+
+console.log(`https://testnet.stablescan.xyz/tx/${txHash}`);
+```
+
+```text
+https://testnet.stablescan.xyz/tx/0x4b7e...c210
+```
+
+`txHash`는 배치를 수행한 트랜잭션입니다. Safe를 사용하는 경우 SDK는 사용자 작업 자체의 `success` 플래그도 확인합니다. 번들 트랜잭션이 성공하더라도 그 안의 사용자 작업은 되돌려질(revert) 수 있기 때문입니다. 되돌려지면 `StableTransactionError`가 발생합니다.
+
+## 5. 계정으로 ERC-3009 승인 서명하기
+
+`stable.authorization`은 스마트 계정 자체로 서명합니다. USDT0는 계정의 `isValidSignature`(ERC-1271)를 통해 서명을 확인하므로, 계정은 누구나 제출할 수 있는 [ERC-3009](/ko/explanation/erc-3009) 승인으로 결제할 수 있습니다.
+
+```ts
+const USDT0 = "0x78Cf24370174180738C5B8E352B6D14c83a6c9A9"; // USDT0 on Stable Testnet
+
+const signed = await stable.authorization.signTransferAuthorization({
+  token: USDT0,
+  to: "0xVendor",
+  value: 1_250_000n, // 1.25 USDT0, raw 6-decimal units
+  validBefore: BigInt(Math.floor(Date.now() / 1000) + 3600),
+});
+
+const check = await stable.authorization.verifyAuthorization({ token: USDT0, signed });
+console.log(signed.signatureType, check.ok);
+```
+
+```text
+erc1271 true
+```
+
+:::warning
+계정은 승인에 서명하기 전에 배포되어 있어야 합니다. 토큰이 계정에 서명 확인을 요청하는데, 배포되지 않은 계정은 응답할 수 없으므로 SDK는 `field: "from"`과 함께 `StableValidationError`를 발생시킵니다. 4단계의 전송처럼 계정에서 아무 트랜잭션이나 먼저 전송하세요.
+:::
+
+:::note
+`authorization` 메서드는 `Network.Testnet` 클라이언트에서도 `token`의 기본값으로 메인넷 USDT0를 사용합니다. 테스트넷에서는 모든 호출에 `token`을 전달하세요.
+:::
+
+## 패스키를 소유자로 사용하기
+
+Safe의 소유자는 패스키, 즉 Touch ID, Windows Hello 또는 보안 키와 같은 WebAuthn 자격 증명이 될 수 있습니다. 이 경우 모든 사용자 작업과 모든 ERC-3009 승인은 기기 프롬프트로 처리되며, 개인 키는 존재하지 않습니다. SDK는 Safe의 클라이언트만 보므로 변경할 필요가 없습니다.
+
+자격 증명을 한 번 생성하고 `id`와 `publicKey`를 저장하세요. 그런 다음 이를 Safe의 소유자로 지정하고, Safe가 Stable에 배포된 P-256 검증자를 가리키도록 설정하세요:
+
+```ts
+import { toSafeSmartAccount } from "permissionless/accounts";
+import { createWebAuthnCredential, entryPoint07Address, toWebAuthnAccount } from "viem/account-abstraction";
+
+const credential = await createWebAuthnCredential({ name: "My app" }); // device prompt
+const passkey = toWebAuthnAccount({ credential });
+
+const safe = await toSafeSmartAccount({
+  client: publicClient,
+  owners: [passkey],
+  version: "1.4.1",
+  entryPoint: { address: entryPoint07Address, version: "0.7" },
+  safeP256VerifierAddress: "0xc2b78104907F722DABAc4C69f826a522B2754De4", // Daimo P-256 verifier
+});
+
+console.log(safe.address);
+```
+
+```text
+0x83E5...67Bd
+```
+
+2~5단계와 똑같이 클라이언트를 빌드하고 SDK를 호출하세요. 첫 번째 작업에서 Safe가 배포되고 `SafeWebAuthnSharedSigner`에 패스키가 등록되므로, Safe는 자격 증명마다 별도의 서명자 컨트랙트가 필요하지 않습니다.
+
+:::warning
+항상 `safeP256VerifierAddress`를 전달하세요. permissionless는 기본적으로 `0xA86e0054C51E4894D88762a017ECc5E5235f5DBA`에 있는 Safe의 P-256 검증자를 사용하는데, 이 검증자는 Stable 메인넷과 테스트넷 어디에도 배포되어 있지 않습니다. 기본값을 사용하면 모든 패스키 서명이 실패하고 번들러가 모든 사용자 작업을 거부합니다. 위의 Daimo 검증자는 두 네트워크 모두에 배포되어 있습니다.
+:::
+
+패스키는 앱의 도메인(WebAuthn 신뢰 당사자(relying party))에 바인딩되므로, `localhost`에서 생성한 자격 증명은 프로덕션 도메인에서 작동하지 않습니다. SDK 저장소의 `examples/core` 앱에는 테스트넷에서 이 흐름을 실행하는 Passkey 탭이 있습니다.
+
+## EIP-7702로 개인 키에서 배치 전송하기
+
+개인 키로 서명하는 서버나 스크립트도 번들러나 스마트 지갑 라이브러리 없이 배치를 전송할 수 있습니다. `@stablechain/sdk/eip7702` 하위 경로의 `withEip7702`로 지갑 클라이언트를 감싸세요. 첫 번째 쓰기 작업이 [EIP-7702](/ko/explanation/eip-7702)를 통해 EOA를 Alchemy의 Modular Account v2로 업그레이드하며, 이후 Stable에서의 모든 작업은 EOA가 자기 자신에게 보내는 하나의 트랜잭션으로 전송됩니다. 주소와 키는 그대로 유지됩니다. `@stablechain/sdk` 1.3.0 버전 이상이 필요합니다.
+
+```ts
+import { createStable, Network } from "@stablechain/sdk";
+import { withEip7702 } from "@stablechain/sdk/eip7702";
+import { createWalletClient, http } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { stableTestnet } from "viem/chains";
+
+const owner = privateKeyToAccount(process.env.OWNER_PRIVATE_KEY as `0x${string}`);
+const walletClient = createWalletClient({ account: owner, chain: stableTestnet, transport: http() });
+
+const stable = createStable({ network: Network.Testnet, walletClient: withEip7702(walletClient) });
+
+const { txHash } = await stable.transfer({
+  from: owner.address,
+  to: "0xRecipient",
+  amount: 0.01,
+  token: "0x78Cf24370174180738C5B8E352B6D14c83a6c9A9", // USDT0 on Stable Testnet
+});
+
+console.log(`https://testnet.stablescan.xyz/tx/${txHash}`);
+```
+
+```text
+https://testnet.stablescan.xyz/tx/0x9c1d...7a02
+```
+
+첫 번째 트랜잭션은 위임과 배치를 함께 담은 type-4 트랜잭션입니다. 이후 트랜잭션은 일반 EIP-1559 트랜잭션입니다. 첫 호출 전에 가스비로 사용할 테스트넷 USDT0를 EOA에 충전하세요.
+
+- **마지막에 감싸기.** 클라이언트에 대한 모든 `.extend()` 호출 이후에 `withEip7702`를 호출하세요. 그렇지 않으면 확장된 클라이언트가 배치 전송자를 잃고 한 번에 하나의 트랜잭션씩 전송합니다.
+- **첫 호출 동안 키를 사용하지 않기.** 위임이 처리되는 동안 키가 다른 트랜잭션을 전송하면 체인이 위임 승인(authorization)을 건너뛰고 배치는 아무것도 실행하지 않습니다. SDK는 이를 감지하여 `phase: "receipt"`와 함께 `StableTransactionError`를 발생시킵니다. 키가 유휴 상태가 되면 다시 시도하세요.
+- **기존 위임.** 이미 Modular Account v2에 위임된 EOA(예: 2단계의 Alchemy 클라이언트로 설정된 EOA)는 그대로 사용됩니다. 다른 컨트랙트에 위임된 EOA는 거부되며, 절대 교체되지 않습니다.
+- **ERC-3009는 계속 작동합니다.** 업그레이드 후 계정에 코드가 생기므로 USDT0는 ERC-1271을 통해 서명을 확인합니다. 대리자가 소유자의 ECDSA 서명을 허용하므로 `stable.authorization`은 이전과 같이 서명합니다.
+
+:::warning
+업그레이드되어도 괜찮은 키를 사용하세요. 대리자는 `address(0)`에 위임하여 해제할 때까지 EOA를 완전히 제어합니다. 위임을 수행하는 첫 번째 트랜잭션은 가스 면제를 통해 전송할 수 없습니다. 가스 면제는 type-4 트랜잭션을 거부합니다.
+:::
+
+SDK 저장소의 `examples/core` 앱은 `bun run eip7702`로 테스트넷에서 이 흐름을 실행합니다.
+
+## SDK가 전송 경로를 선택하는 방식
+
+| **클라이언트** | **전송 방식** |
+| :--- | :--- |
+| viem 스마트 계정 클라이언트(예: permissionless를 통한 Safe) | `sendUserOperation` 호출 후 사용자 작업의 `success`를 확인합니다. |
+| `sendCalls`는 있지만 `sendTransaction`은 없는 클라이언트(예: Alchemy 스마트 지갑) | `sendCalls` 호출 후 `waitForCallsStatus`. |
+| 체인에 대해 `atomic: "supported"`를 보고하는 브라우저 지갑(EIP-5792) | `forceAtomic: true`와 함께 `sendCalls`. |
+| Stable에서 `withEip7702`로 감싼 개인 키 클라이언트 | `executeBatch`를 호출하는, EOA가 자기 자신에게 보내는 하나의 트랜잭션. |
+| 그 외 모든 경우(감싸지 않은 개인 키 또는 `atomic: "ready"`를 보고하는 지갑 포함) | 한 번에 하나의 트랜잭션씩 전송합니다. SDK는 지갑에 EOA 업그레이드를 요청하지 않습니다. |
+
+EIP-5792 원자적 배치를 지원하는 브라우저 지갑은 별도의 설정이 필요 없습니다. 해당 지갑의 `WalletClient`를 전달하면 SDK가 이를 통해 배치를 처리합니다.
+
+## 제한 사항
+
+- **클라이언트당 하나의 체인.** 스마트 계정 클라이언트는 해당 체인에 바인딩됩니다. 다른 체인에서 브리징하려면 그 체인용 클라이언트를 빌드하고, 이를 사용해 두 번째 `createStable`을 생성하세요. SDK는 잘못된 클라이언트에서 전송하는 대신 `field: "walletClient"`와 함께 `StableValidationError`를 발생시킵니다.
+- **체인 전환 없음.** SDK는 스마트 계정 클라이언트에서 `switchChain`을 호출하지 않습니다.
+- **브리지 수수료는 대납되지 않습니다.** 브리지의 LayerZero 메시징 수수료는 `msg.value`로 전달되며, 페이마스터는 이를 대납하지 않습니다. 페이마스터를 사용하더라도 소스 체인에 네이티브 가스를 보유하세요.
+- **permit 대신 approve.** `earn.deposit`은 permit에 서명하는 대신 배치에 `approve`를 포함하여 전송합니다.
+- **읽기에는 퍼블릭 클라이언트가 필요합니다.** 스마트 지갑 클라이언트는 번들러나 지갑 API를 통해 전송하므로 `eth_call`에 응답하지 않습니다. 퍼블릭 클라이언트를 통해 체인 상태를 읽거나, SDK 자체 읽기를 위해 `createStable`에 `rpc`를 전달하세요.
+
+## 다음 권장 사항
+
+- [**SDK 레퍼런스**](/ko/reference/sdk#스마트-월렛): 배치로 처리되는 모든 메서드와 전체 `StableConfig`를 확인하세요.
+- [**Stable의 지갑**](/ko/reference/wallets): Stable에서 Safe, Alchemy 및 기타 스마트 계정 공급자를 비교하세요.
+- [**ERC-3009**](/ko/explanation/erc-3009): 서명된 승인을 통해 지급인이 가스 없이 전송하는 방법을 알아보세요.

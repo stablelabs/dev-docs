@@ -84,7 +84,9 @@ fee = gasUsed × baseFee
 ```
 Transactions may specify `maxFeePerGas` using standard EIP-1559 parameters.
 
-*Note: Stable does not support priority tips. Do not set `maxPriorityFeePerGas`, or the tip amount will be lost.*
+:::warning
+Stable doesn't support priority tips. Set `maxPriorityFeePerGas` to `0` as shown in the [gas pricing reference](/en/reference/gas-pricing-api).
+:::
 
 ### 1.2 Transaction submission
 
@@ -96,9 +98,11 @@ Example (illustrative):
 const block = await provider.getBlock("latest");
 const baseFee = block.baseFeePerGas;
 
-const maxPriorityFeePerGas = 1n;
+const maxPriorityFeePerGas = 0n;
 const maxFeePerGas = baseFee * 2n + maxPriorityFeePerGas;
 ```
+
+For a base fee of `1_000_000_000n`, this sets `maxFeePerGas` to `2_000_000_000n` and `maxPriorityFeePerGas` to `0n`.
 
 ### 1.3 Acquiring USDT0
 

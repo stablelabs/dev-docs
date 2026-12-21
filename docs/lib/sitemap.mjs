@@ -2,8 +2,8 @@
  * Write docs/dist/docs/sitemap.xml from the built pages.
  *
  * Runs after `vocs build` (see `docs:build` in package.json). Every built
- * `index.html` is one page, listed at its trailing-slash URL, the form the
- * Worker serves. Pages that exist in more than one language list each other
+ * `index.html` is one page, listed at its URL without a trailing slash, the
+ * form the Worker serves. Pages that exist in more than one language list each other
  * as hreflang alternates, with English as x-default. Built from the output,
  * so it can only list pages that exist.
  *
@@ -19,7 +19,7 @@ const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'doc
 /** Locale directory → hreflang code (same tags as structured-data.ts). */
 const LOCALES = { en: 'en', cn: 'zh-CN', ko: 'ko' }
 
-/** Routes of every built page: `/`, `/en/`, `/en/tutorial/quick-start/`, … */
+/** Routes of every built page: `/`, `/en`, `/en/tutorial/quick-start`, … */
 function builtRoutes(dir) {
   const routes = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -27,7 +27,7 @@ function builtRoutes(dir) {
     if (entry.isDirectory()) routes.push(...builtRoutes(path))
     else if (entry.name === 'index.html') {
       const rel = relative(OUT_DIR, dir).split(sep).filter(Boolean).join('/')
-      routes.push(rel ? `/${rel}/` : '/')
+      routes.push(rel ? `/${rel}` : '/')
     }
   }
   return routes
@@ -35,7 +35,7 @@ function builtRoutes(dir) {
 
 const xml = (s) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const url = (route) => xml(encodeURI(`${SITE_URL}${route}`))
+const url = (route) => xml(encodeURI(route === '/' ? SITE_URL : SITE_URL + route))
 
 const routes = builtRoutes(OUT_DIR).sort()
 const present = new Set(routes)
@@ -44,9 +44,9 @@ const present = new Set(routes)
 function alternates(route) {
   const [first, ...rest] = route.split('/').filter(Boolean)
   if (!(first in LOCALES)) return []
-  const tail = rest.length ? `${rest.join('/')}/` : ''
+  const tail = rest.map((s) => `/${s}`).join('')
   const found = Object.entries(LOCALES)
-    .map(([dir, tag]) => [tag, `/${dir}/${tail}`])
+    .map(([dir, tag]) => [tag, `/${dir}${tail}`])
     .filter(([, alt]) => present.has(alt))
   return found.length > 1 ? found : []
 }

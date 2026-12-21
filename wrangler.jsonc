@@ -11,6 +11,7 @@
   "preview_urls": false,
   "assets": {
     "directory": "./docs/dist",
+    "html_handling": "drop-trailing-slash",
     "not_found_handling": "404-page"
   },
   // Two patterns rather than /docs*, which would also catch any main-site

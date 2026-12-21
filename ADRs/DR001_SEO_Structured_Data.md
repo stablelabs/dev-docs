@@ -219,14 +219,14 @@ After deploying to www.stable.xyz/docs:
 
 1. **View served HTML** (proves crawlers see it without running JS):
    ```bash
-   curl -s https://www.stable.xyz/docs/en/tutorial/quick-start/ | grep -o 'application/ld+json'
+   curl -s https://www.stable.xyz/docs/en/tutorial/quick-start | grep -o 'application/ld+json'
    ```
 2. **Run live URLs** through the two validators in Step 4.
 3. **Google Search Console** → *Enhancements* and *URL Inspection*: after Google recrawls,
    it reports detected structured-data items per URL (allow days/weeks for recrawl).
 4. **Check canonical + hreflang** are present:
    ```bash
-   curl -s https://www.stable.xyz/docs/cn/reference/faq/ | grep -oE 'rel="canonical"[^>]*|hrefLang="[^"]*"'
+   curl -s https://www.stable.xyz/docs/cn/reference/faq | grep -oE 'rel="canonical"[^>]*|hrefLang="[^"]*"'
    ```
 
 ### What "passing" looks like

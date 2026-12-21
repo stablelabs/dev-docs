@@ -15,16 +15,13 @@ const ORIGIN = 'https://www.stable.xyz'
 const BASE = '/docs'
 
 /**
- * An old path as a path under the new base. Pages are served as directories
- * (`/en/tutorial/quick-start/`), so a path whose last segment has no file
- * extension gets its trailing slash here, and lands in one hop instead of a
- * 301 followed by the assets layer's 307 to the slashed URL.
+ * An old path as a path under the new base. Pages are served without a
+ * trailing slash (`/en/tutorial/quick-start`), so one is dropped here, and the
+ * request lands in one hop instead of a 301 followed by the assets layer's 307.
  */
 export function newPath(oldPath: string): string {
-  if (oldPath === '/' || oldPath === '') return `${BASE}/`
-  const last = oldPath.slice(oldPath.lastIndexOf('/') + 1)
-  const page = last !== '' && !last.includes('.')
-  return BASE + oldPath + (page ? '/' : '')
+  const path = oldPath.replace(/\/+$/, '')
+  return path === '' ? BASE : BASE + path
 }
 
 /** The full new URL for a request to the old hostname. */

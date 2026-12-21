@@ -35,7 +35,7 @@ const SITE_NAME = 'Stable Docs'
 const SITE_DESCRIPTION =
   'Explore Stable docs to integrate stablecoin payments, liquidity, and infrastructure securely into your platform.'
 
-const ORG_URL = 'https://stable.xyz'
+const ORG_URL = 'https://www.stable.xyz'
 const ORG_ID = `${ORG_URL}/#organization`
 const WEBSITE_ID = `${SITE_URL}/#website`
 
@@ -44,10 +44,10 @@ const DEFAULT_OG_IMAGE = `${SITE_URL}/images/stable-banner.png`
 
 const ORG_SAME_AS = ['https://x.com/stable', 'https://discord.gg/stablexyz']
 
-/** A page's public URL. Pages are served at their trailing-slash form
- * (`/en/x/`); the other form redirects to it, so canonical URLs use it. */
+/** A page's public URL. Pages are served without a trailing slash
+ * (`/en/x`), the form every link uses; the other form redirects to it. */
 function pageUrl(route: string): string {
-  return `${SITE_URL}${route === '/' ? '' : route}/`
+  return route === '/' ? SITE_URL : SITE_URL + route
 }
 
 /* The product the docs are about — attached as `about` on article nodes so the
@@ -266,7 +266,7 @@ function websiteNode() {
   return {
     '@type': 'WebSite',
     '@id': WEBSITE_ID,
-    url: `${SITE_URL}/`,
+    url: SITE_URL,
     name: SITE_NAME,
     description: SITE_DESCRIPTION,
     publisher: { '@id': ORG_ID },
@@ -276,7 +276,7 @@ function websiteNode() {
 
 function breadcrumbNode(meta: PageMeta, url: string) {
   const crumbs: { name: string; url?: string }[] = [
-    { name: SITE_NAME, url: `${SITE_URL}/` },
+    { name: SITE_NAME, url: SITE_URL },
   ]
   const locale = localeOf(meta.route)
   if (locale && meta.route !== `/${locale}`) {
@@ -338,7 +338,7 @@ function graphFor(route: string) {
     nodes.push({
       '@type': 'WebPage',
       '@id': `${SITE_URL}/#webpage`,
-      url: `${SITE_URL}/`,
+      url: SITE_URL,
       name: meta?.title ?? SITE_NAME,
       description: meta?.description ?? SITE_DESCRIPTION,
       isPartOf: { '@id': WEBSITE_ID },

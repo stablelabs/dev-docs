@@ -1,26 +1,29 @@
-name: i18n parity
+name: docs checks
 
-# en is the source of truth. This gate fails when an en page has no cn/ko
-# counterpart (blocking) and annotates stale translations (advisory). It also
-# builds the site to catch broken links / orphaned sidebar entries across all
-# three locales.
+# The checks every docs change has to pass. en is the source of truth: the
+# parity gate fails when an en page has no cn/ko counterpart (blocking) and
+# annotates stale translations (advisory). Then the structured data is checked
+# and the site is built, to catch broken links / orphaned sidebar entries
+# across all three locales. Dependency advisories are reported separately, by
+# audit.yml.
 
 on:
   pull_request:
     paths:
-      - 'docs/pages/**'
-      - 'docs/sidebar.json'
-      - 'docs/lib/structured-data.ts'
-      - 'docs/lib/verify-i18n.mjs'
-      - 'docs/lib/verify-structured-data.mts'
-      - 'docs/i18n-allowlist.json'
+      - 'docs/**'
+      - 'vocs.config.ts'
+      - 'tsconfig.json'
+      - '.nvmrc'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/i18n-check.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  parity:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,8 +32,6 @@ jobs:
           node-version-file: '.nvmrc'
           cache: npm
       - run: npm ci
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level high
       - name: Detect changed en pages
         id: changed-en
         if: github.event_name == 'pull_request'

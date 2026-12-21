@@ -1,0 +1,28 @@
+name: dependency audit
+
+# Fails when a production dependency has a high or critical advisory.
+# Advisories are published independently of any change, so this runs on its
+# own: a new one shows as this check failing, and the docs checks still run.
+# It runs on every PR and weekly, so a new advisory surfaces without a PR.
+
+on:
+  pull_request:
+  schedule:
+    - cron: '0 14 * * 1' # Mondays, 14:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+      # Reads package-lock.json; nothing needs installing.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level high

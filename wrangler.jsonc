@@ -14,11 +14,11 @@
     "html_handling": "drop-trailing-slash",
     "not_found_handling": "404-page"
   },
-  // Two patterns rather than /docs*, which would also catch any main-site
-  // path that starts with "docs". These routes run before the main site's
-  // Worker (a Custom Domain on www.stable.xyz).
-  "routes": [
-    { "pattern": "www.stable.xyz/docs", "zone_name": "stable.xyz" },
-    { "pattern": "www.stable.xyz/docs/*", "zone_name": "stable.xyz" }
-  ]
+  // /docs* rather than an exact /docs route: route matching includes the
+  // query string, so an exact pattern misses /docs?lang=en and /docs?utm_...,
+  // which then reach the main site and get its 404. The wildcard also takes
+  // main-site paths that start with "docs" (/docsfoo); the main site has
+  // none. This route runs before the main site's Worker (a Custom Domain on
+  // www.stable.xyz).
+  "routes": [{ "pattern": "www.stable.xyz/docs*", "zone_name": "stable.xyz" }]
 }

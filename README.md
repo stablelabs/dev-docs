@@ -43,9 +43,10 @@ npm run check         # full local verification gate
 ## Hosting
 
 - **Where:** `www.stable.xyz/docs`, served by the `dev-docs` Worker
-  (`wrangler.jsonc`) as static files from `docs/dist`. Its routes,
-  `www.stable.xyz/docs` and `www.stable.xyz/docs/*`, run before the main site's
-  Worker.
+  (`wrangler.jsonc`) as static files from `docs/dist`. Its route,
+  `www.stable.xyz/docs*`, runs before the main site's Worker. It ends in a
+  wildcard because route matching includes the query string, so an exact
+  `/docs` route would miss `/docs?lang=en`.
 - **Response headers:** `docs/_headers`, copied into `docs/dist` by
   `npm run docs:build`: frame protection and a report-only Content Security
   Policy that reports to PostHog. `worker/headers.test.ts` checks it.
